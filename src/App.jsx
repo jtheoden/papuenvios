@@ -22,14 +22,7 @@ import BlogPage from '@/components/BlogPage';
 import PrivacyPage from '@/components/PrivacyPage';
 import TermsPage from '@/components/TermsPage';
 import Footer from '@/components/Footer';
-import ConsentBanner from '@/components/ConsentBanner';
-
-// PERF-01: admin-only areas are code-split out of the main bundle — they're never
-// touched by the public/customer golden path (home, products, cart, remittances).
-const DashboardPage = lazyWithRetry(() => import('@/components/DashboardPage'));
-const AdminPage = lazyWithRetry(() => import('@/components/AdminPage'));
-const SettingsPage = lazyWithRetry(() => import('@/components/SettingsPage'));
-const UserManagement = lazyWithRetry(() => import('@/components/UserManagement'));
+import BusinessClosedBanner from '@/components/BusinessClosedBanner';
 import { withProtectedRoute } from '@/components/withProtectedRoute';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { BusinessProvider, useBusiness } from '@/contexts/BusinessContext';
@@ -261,7 +254,10 @@ function App() {
                       {currentPage !== 'auth/callback' && (
                         <Header currentPage={currentPage} onNavigate={handleNavigate} />
                       )}
-                      <main style={currentPage !== 'auth/callback' ? { paddingTop: 'calc(5rem + var(--role-banner-h, 0px))' } : undefined}>
+                      {currentPage !== 'auth/callback' && (
+                        <BusinessClosedBanner variant="banner" />
+                      )}
+                      <main className={currentPage !== 'auth/callback' ? 'pt-20' : ''}>
                         <AnimatePresence mode="wait">
                           <motion.div
                             key={currentPage}

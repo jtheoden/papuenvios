@@ -32,6 +32,7 @@ import { roundMoney } from '@/lib/moneyPure';
 import { validateAndGetOffer, recordOfferUsage } from '@/lib/orderDiscountService';
 import { buildDiscountBreakdown } from '@/lib/discountDisplayService';
 import { logActivity } from '@/lib/activityLogger';
+import { getGlobalPricing, isBusinessOpen } from '@/lib/businessStatusService';
 import RecipientSelector from '@/components/RecipientSelector';
 import ZelleAccountSelector from '@/components/ZelleAccountSelector';
 import ZelleAccountAlert from '@/components/ZelleAccountAlert';
@@ -121,11 +122,13 @@ const CartPage = ({ onNavigate }) => {
   const [couponError, setCouponError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
-  // Base (USD) currency id: the cart subtotal is treated as USD downstream (convertAmounts)
-  const baseCurrencyId = useMemo(
-    () => currencies?.find(currency => currency.is_base)?.id ?? null,
-    [currencies]
-  );
+  // Global pricing state (super_admin controlled price multiplier)
+  const [globalPriceMultiplier, setGlobalPriceMultiplier] = useState(1.0);
+  const [businessOpen, setBusinessOpen] = useState(true);
+
+  // Calculate item price based on type (product or combo) - memoized with useCallback
+  const getItemPrice = useCallback((item) => {
+    if (!item) return 0;
 
   // Unit price of a cart item (product or combo). Logic lives in src/lib/cartPricing.js
   const getItemPrice = useCallback(
@@ -144,41 +147,15 @@ const CartPage = ({ onNavigate }) => {
   const pricingPending = Boolean(currenciesLoading) || !baseCurrencyId;
   const showInvalidItems = cartLines.hasInvalidLines && !pricingPending;
 
-  // Cart vs LIVE catalog: items that stopped being sold, stock that dropped, prices that moved.
-  // Fails open (no verdict) when the catalog cannot be read: the server still refuses what cannot be sold.
-  const availability = useCartAvailability(cart);
-  const availabilityResult = availability.result;
-  const availabilityBlocking = Boolean(availabilityResult?.blocking);
-  const [priceNotice, setPriceNotice] = useState(null);
-  const syncedSnapshotRef = useRef(null);
-
-  // Swap the cart lines whose catalog price moved; returns the names of the changed lines.
-  const applyCatalogPrices = useCallback((snapshot) => {
-    if (!snapshot) return [];
-    const { cart: nextCart, changedIds } = refreshCartFromCatalog(
-      cart,
-      { products: snapshot.products, combos: snapshot.combos },
-      getItemPrice
-    );
-    if (changedIds.length === 0) return [];
-    replaceCart(nextCart);
-    return cart
-      .filter((item) => changedIds.includes(item.id))
-      .map((item) => (language === 'es' ? (item.name_es || item.name) : (item.name_en || item.name_es || item.name)));
-  }, [cart, getItemPrice, replaceCart, language]);
-
-  useEffect(() => {
-    const snapshot = availability.snapshot;
-    // Wait for the currencies: without them nothing can be priced, so a price move cannot be judged yet.
-    if (!snapshot || pricingPending || syncedSnapshotRef.current === snapshot) return;
-    syncedSnapshotRef.current = snapshot;
-    const names = applyCatalogPrices(snapshot);
-    if (names.length > 0) setPriceNotice(names);
-  }, [availability.snapshot, pricingPending, applyCatalogPrices]);
-
-  const removeUnavailableItems = () => {
-    (availabilityResult?.unavailableIds || []).forEach((id) => removeFromCart(id));
-  };
+  // Calculate subtotal - memoized to avoid recalculation on every render
+  // Applies global price multiplier set by super_admin
+  const subtotal = useMemo(() => {
+    const baseSubtotal = cart.reduce((acc, item) => {
+      return acc + getItemPrice(item) * item.quantity;
+    }, 0);
+    // Apply global price multiplier (e.g., 1.1 = 10% increase)
+    return baseSubtotal * globalPriceMultiplier;
+  }, [cart, getItemPrice, globalPriceMultiplier]);
 
   // Calculate discount amount and final total (category + offers)
   const orderTotals = useMemo(() => calculateOrderTotal({
@@ -231,6 +208,25 @@ const CartPage = ({ onNavigate }) => {
       }
     }
   }, [isAuthenticated, cart.length, t]);
+
+  // Load global pricing and business status
+  useEffect(() => {
+    const loadGlobalPricing = async () => {
+      try {
+        const [pricing, open] = await Promise.all([
+          getGlobalPricing(),
+          isBusinessOpen()
+        ]);
+        if (pricing?.price_multiplier && pricing.applies_to_orders) {
+          setGlobalPriceMultiplier(pricing.price_multiplier);
+        }
+        setBusinessOpen(open);
+      } catch (error) {
+        console.warn('[CartPage] Failed to load global pricing:', error);
+      }
+    };
+    loadGlobalPricing();
+  }, []);
 
   // Load municipalities when province changes
   useEffect(() => {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { DollarSign, Bell, Save, Palette, Truck, CreditCard, ShieldAlert, Users } from 'lucide-react';
+import { DollarSign, Bell, Save, Palette, Truck, CreditCard, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -16,10 +16,8 @@ import SettingsPageFinancial from '@/components/settings/SettingsPageFinancial';
 import SettingsPageShipping from '@/components/settings/SettingsPageShipping';
 import SettingsPageVisual from '@/components/settings/SettingsPageVisual';
 import SettingsPageContent from '@/components/settings/SettingsPageContent';
-import SettingsPaymentsTab from '@/components/settings/SettingsPaymentsTab';
-import SettingsSystemTab from '@/components/settings/SettingsSystemTab';
-import SettingsCouriersTab from '@/components/settings/couriers/SettingsCouriersTab';
-import { useUrlTab } from '@/hooks/useUrlTab';
+import SettingsZelleTab from '@/components/settings/SettingsZelleTab';
+import SettingsPageBusiness from '@/components/settings/SettingsPageBusiness';
 
 const SettingsPage = () => {
   const { t, language } = useLanguage();
@@ -398,12 +396,12 @@ const SettingsPage = () => {
       icon: Bell,
       color: '#10b981'
     },
-    ...(isSuperAdmin ? [{
-      id: 'sistema',
-      label: language === 'es' ? 'Sistema' : 'System',
-      icon: ShieldAlert,
-      color: '#dc2626'
-    }] : [])
+    {
+      id: 'negocio',
+      label: language === 'es' ? 'Negocio' : 'Business',
+      icon: Store,
+      color: '#6366f1'
+    }
   ];
 
   return (
@@ -527,6 +525,13 @@ const SettingsPage = () => {
           {/* SISTEMA TAB (solo super_admin) */}
           {activeTab === 'sistema' && isSuperAdmin && (
             <SettingsSystemTab />
+          )}
+
+          {/* NEGOCIO TAB - Super Admin only: Business status and global pricing */}
+          {activeTab === 'negocio' && (
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+              <SettingsPageBusiness />
+            </motion.div>
           )}
         </div>
       </div>
