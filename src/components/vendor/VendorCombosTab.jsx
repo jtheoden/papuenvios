@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Edit, Save, AlertCircle, AlertTriangle, Box, Trash2, Eye, EyeOff, Loader2, Check, X, Percent, DollarSign, Tag } from 'lucide-react';
+import { Plus, Edit, Save, AlertCircle, AlertTriangle, Box, Trash2, Eye, EyeOff, Loader2, Check, X, DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/contexts/BusinessContext';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { toast } from '@/components/ui/use-toast';
 import { validateAndProcessImage } from '@/lib/imageUtils';
 import { resolveMarginInput } from '@/lib/marginResolver';
@@ -38,13 +39,13 @@ const VendorCombosTab = ({
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const { refreshCombos } = useBusiness();
+  const { convertAmountAsync, getCurrencyById } = useCurrency();
 
   const [comboForm, setComboForm] = useState(null);
   const [comboImagePreview, setComboImagePreview] = useState(null);
   const [processingComboId, setProcessingComboId] = useState(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
-  const [showZeroMarginConfirm, setShowZeroMarginConfirm] = useState(false);
-  const [showPriceConfirm, setShowPriceConfirm] = useState(false);
+  const [originalCurrencyId, setOriginalCurrencyId] = useState(null);
 
   // Refs for form focus and scroll
   const comboFormRef = useRef(null);
@@ -130,9 +131,12 @@ const VendorCombosTab = ({
       shipping: { type: 'paid', value: 0 },
       products: [],
       productQuantities: {},
-      image: ''
+      image: '',
+      base_currency_id: baseCurrencyId
     });
     setComboImagePreview(null);
+    setOriginalCurrencyId(baseCurrencyId);
+    console.log('[openNewComboForm] SUCCESS - Form initialized');
     // Scroll to form and focus after state update
     scrollToFormAndFocus();
   };
@@ -156,15 +160,20 @@ const VendorCombosTab = ({
       });
     }
 
+    console.log('[openEditComboForm] Parsed products:', { productCount: productIds.length, quantities: productQuantities });
+    const comboCurrencyId = combo.base_currency_id || baseCurrencyId;
     setComboForm({
       ...combo,
       profitMode: 'percentage',
       profitAmount: '',
       sellPrice: '',
       products: productIds,
-      productQuantities: productQuantities
+      productQuantities: productQuantities,
+      base_currency_id: comboCurrencyId
     });
     setComboImagePreview(combo.image_url || combo.image || null);
+    setOriginalCurrencyId(comboCurrencyId);
+    console.log('[openEditComboForm] SUCCESS - Form populated for editing');
     // Scroll to form and focus after state update
     scrollToFormAndFocus();
   };
@@ -416,8 +425,9 @@ const VendorCombosTab = ({
         description: comboForm.description || '',
         image: comboForm.image || '',
         productsWithQuantities: productsWithQuantities,
-        profitMargin: margin,
-        slug: comboForm.name.toLowerCase().replace(/\s+/g, '-')
+        profitMargin: parseFloat(comboForm.profitMargin || financialSettings.comboProfit),
+        slug: comboForm.name.toLowerCase().replace(/\s+/g, '-'),
+        base_currency_id: comboForm.base_currency_id || baseCurrencyId
       };
 
       if (comboForm.id) {
@@ -440,6 +450,8 @@ const VendorCombosTab = ({
       await onCombosRefresh(true);
       setComboForm(null);
       setComboImagePreview(null);
+      setOriginalCurrencyId(null);
+      console.log('[handleComboSubmit] Form reset and combos refreshed');
     } catch (error) {
       console.error('[handleComboSubmit] ERROR:', error);
       console.error('[handleComboSubmit] Error details:', { message: error?.message, code: error?.code, stack: error?.stack });
@@ -651,6 +663,23 @@ const VendorCombosTab = ({
                 </>
               )}
               <div className="mb-4" />
+
+              {/* Currency Selector */}
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <DollarSign className="inline h-4 w-4 mr-1" />
+                {language === 'es' ? 'Moneda del Combo' : 'Combo Currency'}
+              </label>
+              <select
+                value={comboForm.base_currency_id || ''}
+                onChange={e => setComboForm(prev => ({ ...prev, base_currency_id: e.target.value }))}
+                className="w-full input-style mb-4"
+              >
+                {currencies.map(currency => (
+                  <option key={currency.id} value={currency.id}>
+                    {currency.code} ({currency.symbol}) - {language === 'es' ? currency.name_es : currency.name_en}
+                  </option>
+                ))}
+              </select>
 
               {/* Image Preview */}
               {comboImagePreview && (
@@ -871,7 +900,7 @@ const VendorCombosTab = ({
 
           {/* Form Actions */}
           <div className="flex justify-end gap-4 mt-6">
-            <Button variant="outline" onClick={() => { setComboForm(null); setShowZeroMarginConfirm(false); setShowPriceConfirm(false); }}>
+            <Button variant="outline" onClick={() => { setComboForm(null); setOriginalCurrencyId(null); }}>
               {t('common.cancel')}
             </Button>
             <Button
