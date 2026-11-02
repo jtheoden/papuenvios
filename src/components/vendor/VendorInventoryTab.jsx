@@ -64,18 +64,7 @@ const VendorInventoryTab = ({
   }, [products]);
   const [convertedPreview, setConvertedPreview] = useState(null);
   const [isConverting, setIsConverting] = useState(false);
-  const [previewFailed, setPreviewFailed] = useState(false);
-  // Last price the user can trust, in its own currency: currency switches re-convert from it so round trips stay exact
-  const priceAnchorRef = useRef(null);
-  const currencySwitchSeqRef = useRef(0);
-  const [currencyNote, setCurrencyNote] = useState(null);
-  const [isSwitchingCurrency, setIsSwitchingCurrency] = useState(false);
-  const switchingCurrencyRef = useRef(false);
-  const submittingRef = useRef(false);
-  const [filterName, setFilterName] = useState('');
-  const [filterCategories, setFilterCategories] = useState([]);
-  const [filterExpiry, setFilterExpiry] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [originalCurrencyId, setOriginalCurrencyId] = useState(null); // Track original currency when editing
 
   // Find base currency from currencies list
   const systemBaseCurrency = currencies.find(c => c.is_base);
@@ -173,9 +162,44 @@ const VendorInventoryTab = ({
     }
   };
 
-  const handleInputChange = (field, value) => {
+  const handleInputChange = useCallback(async (field, value) => {
+    // Special handling for currency changes - convert the price
+    if (field === 'base_currency_id' && productForm?.basePrice && originalCurrencyId && value !== originalCurrencyId) {
+      try {
+        const convertedPrice = await convertAmountAsync(
+          parseFloat(productForm.basePrice),
+          originalCurrencyId,
+          value
+        );
+        if (convertedPrice && !isNaN(convertedPrice)) {
+          setProductForm(prev => ({
+            ...prev,
+            base_currency_id: value,
+            basePrice: convertedPrice.toFixed(2)
+          }));
+          setOriginalCurrencyId(value); // Update original to new currency
+          const newCurrency = getCurrencyById(value);
+          toast({
+            title: language === 'es' ? 'Precio convertido' : 'Price converted',
+            description: language === 'es'
+              ? `Precio actualizado a ${newCurrency?.symbol || ''}${convertedPrice.toFixed(2)} ${newCurrency?.code || ''}`
+              : `Price updated to ${newCurrency?.symbol || ''}${convertedPrice.toFixed(2)} ${newCurrency?.code || ''}`
+          });
+          return;
+        }
+      } catch (error) {
+        console.warn('[handleInputChange] Currency conversion failed:', error);
+        toast({
+          title: language === 'es' ? 'Error de conversión' : 'Conversion error',
+          description: language === 'es'
+            ? 'No se pudo convertir el precio. Ingrese el valor manualmente.'
+            : 'Could not convert price. Please enter the value manually.',
+          variant: 'destructive'
+        });
+      }
+    }
     setProductForm(prev => ({ ...prev, [field]: value }));
-  };
+  }, [productForm?.basePrice, originalCurrencyId, convertAmountAsync, getCurrencyById, language]);
 
   // Cross-calculate profit fields when any one changes
   const handleProfitChange = (mode, value) => {
@@ -332,6 +356,8 @@ const VendorInventoryTab = ({
   };
 
   const openNewProductForm = () => {
+    console.log('[openNewProductForm] START - Opening new product form');
+    const defaultCurrencyId = baseCurrencyId || '';
     setProductForm({
       id: null,
       name_es: '',
@@ -339,7 +365,7 @@ const VendorInventoryTab = ({
       description_es: '',
       description_en: '',
       basePrice: '',
-      base_currency_id: baseCurrencyId || '',
+      base_currency_id: defaultCurrencyId,
       category: '',
       stock: '',
       min_stock_alert: '',
@@ -353,50 +379,22 @@ const VendorInventoryTab = ({
       profitAmount: '',
       sellPrice: ''
     });
-    resetPriceAnchor(null);
+    setOriginalCurrencyId(defaultCurrencyId); // Set original currency for new products
     setProductImagePreview(null);
   };
 
   const openEditProductForm = (product) => {
-    // Rows from the public catalog carry no cost fields: reload the admin data instead of
-    // seeding a form that would overwrite them with defaults.
-    if (!hasAdminProductFields(product)) {
-      toast({ title: t('vendor.adminDataPending'), variant: 'destructive' });
-      onProductsRefresh(true);
-      return;
-    }
-
-    // A product's own margin always wins; NULL falls back to category, then global
-    const { value: margin, source: marginSource } = getEffectiveMargin(
-      product.profit_margin,
-      product.category?.id || product.category_id
-    );
-    // A product with a CUP cost opens in CUP (the source of truth), not in the USD derived from it
-    const costCup = product.cost_cup !== null && product.cost_cup !== undefined && cupCurrency
-      ? parseFloat(product.cost_cup)
-      : null;
-    const hasCostCup = costCup !== null;
-    const formPrice = hasCostCup ? costCup : (product.base_price || product.basePrice || '');
-    const formCurrencyId = hasCostCup ? cupCurrency.id : (product.base_currency_id || baseCurrencyId || '');
-    const base = parseFloat(formPrice || 0);
-    resetPriceAnchor(base > 0 ? { amount: base, currencyId: formCurrencyId } : null);
+    console.log('[openEditProductForm] START - Input:', { productId: product.id, productName: product.name_es || product.name });
+    const productCurrencyId = product.base_currency_id || baseCurrencyId || '';
     setProductForm({
       id: product.id,
       name_es: product.name_es || product.name || '',
       name_en: product.name_en || product.name || '',
       description_es: product.description_es || '',
       description_en: product.description_en || '',
-      basePrice: formPrice,
-      hadCostCup: hasCostCup,
-      origPrice: formPrice,
-      origCurrencyId: formCurrencyId,
-      profitMargin: margin,
-      marginSource,
-      marginTouched: marginSource === 'product',
-      profitMode: 'percentage',
-      profitAmount: base > 0 ? (base * margin / 100).toFixed(2) : '',
-      sellPrice: base > 0 ? (base * (1 + margin / 100)).toFixed(2) : '',
-      base_currency_id: formCurrencyId,
+      basePrice: product.base_price || product.basePrice || '',
+      profitMargin: product.profit_margin || 40,
+      base_currency_id: productCurrencyId,
       category: product.category?.id || product.category_id || '',
       stock: product.stock || '',
       min_stock_alert: product.min_stock_alert || '',
@@ -405,6 +403,7 @@ const VendorInventoryTab = ({
       image: product.image_url || product.image_file || product.image || '',
       sku: product.sku || ''
     });
+    setOriginalCurrencyId(productCurrencyId); // Track original currency for conversion
     setProductImagePreview(product.image_url || product.image_file || product.image || null);
   };
 
