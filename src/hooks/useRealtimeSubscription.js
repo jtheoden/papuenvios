@@ -268,13 +268,44 @@ export const useRealtimeZelleAccounts = ({ onUpdate, enabled = true }) => {
 };
 
 /**
- * useRealtimeCarouselSlides Hook
- * Specialized hook for real-time carousel slide updates
- * Propagates slide changes to public homepage and admin settings in real-time
+ * useRealtimeExchangeRates Hook
+ * Specialized hook for real-time exchange rate updates
+ * Triggers recalculation of prices across the platform when rates change
  */
-export const useRealtimeCarouselSlides = ({ onUpdate, enabled = true }) => {
+export const useRealtimeExchangeRates = ({ onUpdate, enabled = true }) => {
   return useRealtimeSubscription({
-    table: 'carousel_slides',
+    table: 'exchange_rates',
+    event: '*',
+    enabled,
+    onInsert: onUpdate,
+    onUpdate: onUpdate,
+    onDelete: onUpdate
+  });
+};
+
+/**
+ * useRealtimeCurrencies Hook
+ * Specialized hook for real-time currency updates
+ */
+export const useRealtimeCurrencies = ({ onUpdate, enabled = true }) => {
+  return useRealtimeSubscription({
+    table: 'currencies',
+    event: '*',
+    enabled,
+    onInsert: onUpdate,
+    onUpdate: onUpdate,
+    onDelete: onUpdate
+  });
+};
+
+/**
+ * useRealtimeAppSettings Hook
+ * Specialized hook for real-time app settings updates (global pricing, business status)
+ * Triggers recalculation when global multiplier or business status changes
+ */
+export const useRealtimeAppSettings = ({ onUpdate, enabled = true }) => {
+  return useRealtimeSubscription({
+    table: 'app_settings',
     event: '*',
     enabled,
     onInsert: onUpdate,

@@ -1,14 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { getCurrenciesWithRates, getConversionRate, subscribeRatesChanged } from '@/lib/currencyService';
-import { logError } from '@/lib/errorHandler';
-import { useVisiblePolling, refreshPoll } from '@/lib/visiblePolling';
-import { UNAVAILABLE } from '@/lib/numberFormat';
-
-// Cached rates expire so a stale rate is never shown indefinitely; they are refreshed in the background.
-const RATE_TTL_MS = 10 * 60 * 1000;
-/** Background refresh (visible tab). requestBudget caches the rates read for at most half of it. */
-export const RATE_REFRESH_MS = RATE_TTL_MS / 2;
-const RATE_REFRESH_TIMEOUT_MS = 30_000;
+import { getCurrenciesWithRates, getConversionRate } from '@/lib/currencyService';
+import { useRealtimeExchangeRates, useRealtimeCurrencies } from '@/hooks/useRealtimeSubscription';
 
 const CurrencyContext = createContext();
 
@@ -66,16 +58,40 @@ export const CurrencyProvider = ({ children }) => {
     loadCurrencies();
   }, []);
 
-  // True while the background refresh runs: an expired rate (tab hidden longer than the TTL) stays on screen until the
-  // refresh answers, exactly as when the old timer kept running in background tabs. A failed refresh drops it.
-  const refreshingRef = useRef(false);
-  const readCachedRate = (cacheKey) => {
-    const entry = exchangeRatesCacheRef.current.get(cacheKey);
-    if (!entry) return null;
-    const now = Date.now();
-    // Grace bounded to one extra TTL: a refresh that never answers cannot keep an old rate on screen forever.
-    return entry.expiresAt > now || (refreshingRef.current && entry.expiresAt + RATE_TTL_MS > now) ? entry.rate : null;
-  };
+  // Reload function for realtime updates
+  const reloadCurrencies = useCallback(async () => {
+    console.log('[CurrencyContext] Reloading currencies due to realtime update');
+    try {
+      const data = await getCurrenciesWithRates();
+      if (data && data.length > 0) {
+        setCurrencies(data);
+        // Clear exchange rate cache to force fresh conversions
+        exchangeRatesCacheRef.current.clear();
+        setCacheVersion(prev => prev + 1);
+        console.log('[CurrencyContext] Currencies reloaded, cache cleared');
+      }
+    } catch (error) {
+      console.error('[CurrencyContext] Error reloading currencies:', error);
+    }
+  }, []);
+
+  // Subscribe to exchange rate changes
+  useRealtimeExchangeRates({
+    enabled: true,
+    onUpdate: (payload) => {
+      console.log('[CurrencyContext] Exchange rate changed:', payload);
+      reloadCurrencies();
+    }
+  });
+
+  // Subscribe to currency changes
+  useRealtimeCurrencies({
+    enabled: true,
+    onUpdate: (payload) => {
+      console.log('[CurrencyContext] Currency changed:', payload);
+      reloadCurrencies();
+    }
+  });
 
   /**
    * Get conversion rate between two currencies
