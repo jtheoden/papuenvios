@@ -479,43 +479,17 @@ const VendorInventoryTab = ({
         return;
       }
 
-      // Convert price to base currency if different
-      let normalizedPrice = parseFloat(productForm.basePrice);
-      let finalCurrencyId = productForm.base_currency_id;
+      console.log('[handleSubmitProduct] Category validated:', { categoryId: category.id, categoryName: category.name_es });
+
+      // Keep the product in its selected currency (don't force convert to base)
+      const normalizedPrice = parseFloat(productForm.basePrice);
+      const finalCurrencyId = productForm.base_currency_id;
       const inputCurrency = getCurrencyById(productForm.base_currency_id);
 
-      // undefined = leave cost_cup untouched (also keeps the payload valid before the migration is applied)
-      let costCup;
-
-      // Editing other fields must not reprice: an unchanged cost and currency sends neither base_price nor cost_cup
-      // (compared at 2 decimals, like cost_cup: a sub-cent retype would otherwise reprice base_price while cost_cup stays equal)
-      const costUnchanged = Boolean(productForm.id)
-        && round2(parseFloat(productForm.basePrice)) === round2(parseFloat(productForm.origPrice))
-        && productForm.base_currency_id === productForm.origCurrencyId;
-
-      if (!costUnchanged && productForm.base_currency_id !== systemBaseCurrencyId) {
-        try {
-          // A saved price: converted with the rate read live, never the cached display rate.
-          if (isCostInCup(productForm.base_currency_id)) {
-            costCup = round2(parseFloat(productForm.basePrice));
-            normalizedPrice = await costCupToBase(costCup, productForm.base_currency_id);
-          } else {
-            const liveRate = await getLiveConversionRate(productForm.base_currency_id, systemBaseCurrencyId);
-            normalizedPrice = parseFloat(productForm.basePrice) * liveRate;
-            if (!Number.isFinite(normalizedPrice)) throw new Error('No valid exchange rate available');
-          }
-          finalCurrencyId = systemBaseCurrencyId;
-        } catch (convError) {
-          // Never persist a number typed in one currency under another: abort and keep the form open
-          console.warn('[handleSubmitProduct] Conversion failed, save aborted:', convError);
-          toast({
-            title: t('common.error'),
-            description: t('vendor.inventory.conversionToBaseFailed'),
-            variant: 'destructive'
-          });
-          return;
-        }
-      }
+      console.log('[handleSubmitProduct] Saving product in currency:', {
+        currency: inputCurrency?.code,
+        price: normalizedPrice
+      });
 
       // A zero USD price (tiny CUP cost / big rate) must never be saved
       if (costCup !== undefined && normalizedPrice < 0.01) {
