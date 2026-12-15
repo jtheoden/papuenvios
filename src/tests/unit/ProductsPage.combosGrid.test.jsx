@@ -53,6 +53,8 @@ const combo = (overrides = {}) => ({
 
 
 
+const cardOf = (name) => screen.getByText(name).closest('div.glass-effect');
+
 describe('ProductsPage shows every combo at once, like products (no hidden horizontal scroll)', () => {
   beforeEach(() => {
     state.products = [product()];
@@ -73,5 +75,100 @@ describe('ProductsPage shows every combo at once, like products (no hidden horiz
     render(<ProductsPage onNavigate={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'products.scrollLeft' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'products.scrollRight' })).toBeNull();
+  });
+});
+
+const manyCombos = (n) => Array.from({ length: n }, (_, i) => combo({ id: `m${i}`, name: `Combo M${i}` }));
+const shown = (n) => Array.from({ length: n }, (_, i) => screen.queryByText(`Combo M${i}`)).filter(Boolean).length;
+
+describe('ProductsPage combos zone shows an excerpt that can be expanded', () => {
+  beforeEach(() => {
+    state.products = [product()];
+    state.catalogError = null;
+  });
+
+  it('shows only the first 6 combos and an expandable "view all" control when there are more', () => {
+    state.combos = manyCombos(9);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    expect(shown(9)).toBe(6);
+    const toggle = screen.getByRole('button', { name: 'products.viewAllCombos' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls');
+    expect(document.getElementById(toggle.getAttribute('aria-controls'))).not.toBeNull();
+    // products stay below the combos zone
+    expect(screen.getByText('Rice')).toBeInTheDocument();
+  });
+
+  it('expands to every combo and collapses back', () => {
+    state.combos = manyCombos(9);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'products.viewAllCombos' }));
+    expect(shown(9)).toBe(9);
+    const toggle = screen.getByRole('button', { name: 'products.showFewerCombos' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(shown(9)).toBe(6);
+  });
+
+  it('shows no toggle when all combos fit in the excerpt', () => {
+    state.combos = manyCombos(6);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    expect(shown(6)).toBe(6);
+    expect(screen.queryByRole('button', { name: 'products.viewAllCombos' })).toBeNull();
+  });
+
+  it('shows every matching combo while searching, even beyond the excerpt', () => {
+    state.combos = manyCombos(9);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('products.searchPlaceholder'), { target: { value: 'Combo M' } });
+    expect(shown(9)).toBe(9);
+    expect(screen.queryByRole('button', { name: 'products.viewAllCombos' })).toBeNull();
+  });
+});
+
+describe('ProductsPage cards are operable with the keyboard', () => {
+  beforeEach(() => {
+    state.products = [product()];
+    state.combos = [combo()];
+    state.catalogError = null;
+  });
+
+  it('opens a combo through a real button named after it, exactly once', () => {
+    const onNavigate = vi.fn();
+    render(<ProductsPage onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Combo Uno' }));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('product-detail', { itemId: 'c1', itemType: 'combo' });
+  });
+
+  it('opens a product through a real button named after it, exactly once', () => {
+    const onNavigate = vi.fn();
+    render(<ProductsPage onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rice' }));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('product-detail', { itemId: 'p1', itemType: 'product' });
+  });
+
+  it('adding to cart does not also navigate', () => {
+    const onNavigate = vi.fn();
+    render(<ProductsPage onNavigate={onNavigate} />);
+    fireEvent.click(within(cardOf('Rice')).getByRole('button', { name: 'products.addToCart' }));
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('translates the COMBO badge instead of hardcoding it', () => {
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    expect(within(cardOf('Combo Uno')).getByText('products.comboBadge')).toBeInTheDocument();
+    expect(screen.queryByText('COMBO')).toBeNull();
+  });
+
+  it('translates the products heading instead of hardcoding it', () => {
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 2, name: /products\.productsHeading/ })).toBeInTheDocument();
+  });
+
+  it('names the category filter for assistive tech', () => {
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    expect(screen.getByRole('combobox', { name: 'products.categoryFilter' })).toBeInTheDocument();
   });
 });

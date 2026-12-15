@@ -24,6 +24,10 @@ const UNPRICED_BREAKDOWN = { original: null, discount: '0.00', final: null, hasD
 
 // Entrance stagger: only the first cards animate, so a long catalog never waits on its own animation.
 const STAGGERED_CARDS = 6;
+// Combos zone shows an excerpt; the rest unfolds on demand so products are never pushed far down.
+const COMBOS_PREVIEW = 6;
+// Stretched button: the whole card is clickable and focusable through one real button in its title.
+const CARD_LINK_CLASS = 'text-left focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[""] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:-outline-offset-4 focus-visible:after:outline-blue-700';
 const staggerClass = (index) => (index < STAGGERED_CARDS ? 'motion-safe:animate-enter' : '');
 const staggerStyle = (index) => (index < STAGGERED_CARDS ? { '--stagger-index': index } : undefined);
 
@@ -67,6 +71,7 @@ const ProductsPage = ({ onNavigate }) => {
   const { selectedCurrency, setSelectedCurrency, currencySymbol, currencyCode, convertAmount, currencyMap } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [showAllCombos, setShowAllCombos] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -187,6 +192,10 @@ const ProductsPage = ({ onNavigate }) => {
       ? (combos || []).filter(combo => combo.name.toLowerCase().includes(searchTerm.toLowerCase()))
       : (combos || [])
   ), [combos, searchTerm]);
+
+  // A search always reveals every match: hiding results behind the toggle would read as "not found".
+  const combosCollapsible = !searchTerm && filteredCombos.length > COMBOS_PREVIEW;
+  const visibleCombos = combosCollapsible && !showAllCombos ? filteredCombos.slice(0, COMBOS_PREVIEW) : filteredCombos;
 
   const handleAddToCart = (product) => {
     addToCart(product);
@@ -310,6 +319,7 @@ const ProductsPage = ({ onNavigate }) => {
               <Filter className="w-5 h-5 text-gray-400" />
               <select
                 value={selectedCategory}
+                aria-label={t('products.categoryFilter')}
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
@@ -348,8 +358,8 @@ const ProductsPage = ({ onNavigate }) => {
               </div>
             </motion.div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-12">
-              {filteredCombos.map((combo, index) => {
+            <div id="combos-zone" className={`grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 ${combosCollapsible ? 'mb-6' : 'mb-12'}`}>
+              {visibleCombos.map((combo, index) => {
                 // Check if combo is inactive (for non-admin users, show as disabled)
                 const isComboInactive = !isAdmin && combo.is_active === false;
 
@@ -382,9 +392,8 @@ const ProductsPage = ({ onNavigate }) => {
                 return (
                   <div
                     key={`combo-${combo.id}`}
-                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-purple-200 cursor-pointer ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
+                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-purple-200 relative ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
                     style={staggerStyle(index)}
-                    onClick={() => onNavigate('product-detail', { itemId: combo.id, itemType: 'combo' })}
                   >
                     <div className="aspect-square bg-gradient-to-br from-purple-100 to-pink-100 relative">
                       {combo.image ? (
@@ -419,12 +428,16 @@ const ProductsPage = ({ onNavigate }) => {
 
                       {/* Combo Badge - Top Right */}
                       <div className="absolute top-2 right-2 bg-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full">
-                        COMBO
+                        {t('products.comboBadge')}
                       </div>
                     </div>
 
                   <div className="p-4">
-                    <h3 className="font-bold text-lg mb-2">{combo.name}</h3>
+                    <h3 className="font-bold text-lg mb-2">
+                      <button type="button" className={CARD_LINK_CLASS} onClick={() => onNavigate('product-detail', { itemId: combo.id, itemType: 'combo' })}>
+                        {combo.name}
+                      </button>
+                    </h3>
                     <p className="text-sm text-gray-600 mb-3">
                       {combo.products?.length || 0} {t('vendor.combos.includedProducts')}
                     </p>
@@ -464,7 +477,7 @@ const ProductsPage = ({ onNavigate }) => {
                           if (!isComboInactive && !comboUnpriced) handleAddToCart({ ...combo, type: 'combo' });
                         }}
                         disabled={isComboInactive || comboUnpriced}
-                        className="w-full"
+                        className="w-full relative z-10"
                         style={isComboInactive || comboUnpriced ? {
                           background: '#9ca3af',
                           color: '#ffffff',
@@ -492,6 +505,21 @@ const ProductsPage = ({ onNavigate }) => {
                 );
               })}
             </div>
+            {combosCollapsible && (
+              <div className="mb-12 text-center">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowAllCombos((open) => !open)}
+                  aria-expanded={showAllCombos}
+                  aria-controls="combos-zone"
+                  className="min-h-[44px] px-6"
+                >
+                  {showAllCombos
+                    ? t('products.showFewerCombos')
+                    : t('products.viewAllCombos', { count: filteredCombos.length })}
+                </Button>
+              </div>
+            )}
           </>
         )}
 
@@ -502,7 +530,7 @@ const ProductsPage = ({ onNavigate }) => {
             animate={{ opacity: 1, y: 0 }}
             className="mb-4"
           >
-            <h2 className="text-2xl font-bold mb-4">📦 <span  style={getHeadingStyle(visualSettings)}>Productos</span></h2>
+            <h2 className="text-2xl font-bold mb-4"><span aria-hidden="true">📦</span> <span style={getHeadingStyle(visualSettings)}>{t('products.productsHeading')}</span></h2>
           </motion.div>
         )}
 
@@ -515,9 +543,8 @@ const ProductsPage = ({ onNavigate }) => {
             return (
             <div
               key={product.id}
-              className={`glass-effect rounded-2xl overflow-hidden group cursor-pointer ${isOutOfStock ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
+              className={`glass-effect rounded-2xl overflow-hidden group relative ${isOutOfStock ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
               style={staggerStyle(index)}
-              onClick={() => onNavigate('product-detail', { itemId: product.id, itemType: 'product' })}
             >
               <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 relative group">
                 {imagePreview && editingProduct === product.id ? (
@@ -609,10 +636,12 @@ const ProductsPage = ({ onNavigate }) => {
 
               <div className="p-6">
                 <h3 className="text-lg font-semibold mb-2">
-                  {language === 'es'
-                    ? (product.name_es || product.name)
-                    : (product.name_en || product.name_es || product.name)
-                  }
+                  <button type="button" className={CARD_LINK_CLASS} onClick={() => onNavigate('product-detail', { itemId: product.id, itemType: 'product' })}>
+                    {language === 'es'
+                      ? (product.name_es || product.name)
+                      : (product.name_en || product.name_es || product.name)
+                    }
+                  </button>
                 </h3>
                 {product.category && (
                   <p className="text-sm text-gray-500 mb-2">
@@ -654,7 +683,7 @@ const ProductsPage = ({ onNavigate }) => {
                       if (!isOutOfStock && !productUnpriced) handleAddToCart(product);
                     }}
                     disabled={isOutOfStock || productUnpriced}
-                    className="w-full"
+                    className="w-full relative z-10"
                     style={isOutOfStock || productUnpriced ? {
                       background: '#9ca3af',
                       color: '#ffffff',
