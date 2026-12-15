@@ -854,3 +854,11 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - Not verified: real screen reader/devices; page header/tab strip overflows at 320px (pre-existing); ~15 unrelated unit tests time out under full-suite load but pass in isolation (3 still red in isolation, not triaged, files untouched).
 - Pending: client deploy (merge), help chatbot update, history actor `system`.
 
+
+### Catalog: combos grid + "Ver todos" excerpt — 2026-12-15 (PR #207, production via CLI)
+
+- `ProductsPage`: combos in the same grid as products (no hidden horizontal scroller); excerpt of 6 with an expandable "Ver todos los combos (N)" control (`aria-expanded`/`aria-controls`, 44px); a search always shows every match. Card title is a real stretched `<button>` (keyboard + visible focus ring); COMBO badge, "Productos" heading and category filter label are i18n; `motion-safe` on the savings pulse. Removed `products.scrollLeft/scrollRight`.
+- A11y fixes found by axe: footer brand name no longer inherits the 80% text opacity; category `select` no longer overflows at 320px. axe: 0 violations at 320/375/1280.
+- Tests: `ProductsPage.combosGrid` (12) + `Footer.brandOpacity` (2), RED first. Full suite serial 5832/5833 (only `selfHostedFonts`: `@fontsource/inter` not installed in the local node_modules; passes with `npm ci`).
+- Deploy: branch merged locally with `origin/main@ba975c87` (includes #206 derived rates) so the diff vs main is exactly 6 UI files; deployed to production with `vercel deploy --prod` (`dpl_6BmurjD6qV6gKh3PdUQCSMcJCWBi`). Live check: bundle has "Ver todos los combos" and `is_derived`, no old carousel keys. Rollback: `dpl_HEkCLi4jXtrcSdjBn2teamWteja8` (main@ba975c87).
+- Pending: merge PR #207 on GitHub so `main` matches production (a later git-deploy of `main` before the merge would drop this UI change); real screen reader/devices not verified; `supabase migration repair --status applied 20261114120000` still pending (see above).
