@@ -110,6 +110,19 @@ describe('ProductsPage combos zone shows an excerpt that can be expanded', () =>
     expect(shown(9)).toBe(6);
   });
 
+  it('styles the toggle with the theme brand tokens (gold background, dark text) in both states', () => {
+    state.combos = manyCombos(9);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    const expand = screen.getByRole('button', { name: 'products.viewAllCombos' });
+    expect(expand.className).toMatch(/\bbg-brand\b/);
+    expect(expand.className).toMatch(/\btext-brand-foreground\b/);
+    expect(expand.className).not.toMatch(/\bborder-input\b|\bbg-background\b/);
+    fireEvent.click(expand);
+    const collapse = screen.getByRole('button', { name: 'products.showFewerCombos' });
+    expect(collapse.className).toMatch(/\bbg-brand\b/);
+    expect(collapse.className).toMatch(/\btext-brand-foreground\b/);
+  });
+
   it('shows no toggle when all combos fit in the excerpt', () => {
     state.combos = manyCombos(6);
     render(<ProductsPage onNavigate={vi.fn()} />);
