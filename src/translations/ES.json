@@ -183,8 +183,11 @@
     "preview": "Vista previa",
     "searchPlaceholder": "Buscar productos...",
     "specialCombos": "Combos Especiales",
-    "scrollLeft": "Desplazar a la izquierda",
-    "scrollRight": "Desplazar a la derecha",
+    "comboBadge": "COMBO",
+    "categoryFilter": "Filtrar por categoría",
+    "productsHeading": "Productos",
+    "viewAllCombos": "Ver todos los combos ({count})",
+    "showFewerCombos": "Mostrar menos combos",
     "categories": {
       "all": "Todas las Categorías"
     },

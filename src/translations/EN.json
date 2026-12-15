@@ -183,8 +183,11 @@
     "preview": "Preview",
     "searchPlaceholder": "Search products...",
     "specialCombos": "Special Combos",
-    "scrollLeft": "Scroll left",
-    "scrollRight": "Scroll right",
+    "comboBadge": "COMBO",
+    "categoryFilter": "Filter by category",
+    "productsHeading": "Products",
+    "viewAllCombos": "View all combos ({count})",
+    "showFewerCombos": "Show fewer combos",
     "categories": {
       "all": "All Categories"
     },

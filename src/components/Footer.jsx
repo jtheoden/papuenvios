@@ -70,10 +70,11 @@ const Footer = ({ onNavigate, showNotice = true }) => {
 
         {/* Copyright */}
         <div className={`text-center mt-3 pt-3 md:mt-4 md:pt-4 ${FOOTER_DIVIDER}`}>
-          <p className={`text-xs ${MUTED}`}>
-            <span>© {currentYear}</span>{' '}
+          {/* Opacity goes on the text spans only: a dimmed parent would also dim the brand name (AA contrast). */}
+          <p className="text-xs">
+            <span className={MUTED}>© {currentYear}</span>{' '}
             <span className={BRAND}>{companyName}</span>
-            <span>. {t('footer.copyright')}</span>
+            <span className={MUTED}>. {t('footer.copyright')}</span>
           </p>
         </div>
       </div>
