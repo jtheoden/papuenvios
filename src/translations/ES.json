@@ -1308,6 +1308,18 @@
       "currencyDeleteSuperAdminOnly": "Eliminar una moneda también desactiva sus tasas de cambio, y eso solo lo puede hacer un super administrador.",
       "deactivatePair": "Desactivar",
       "deactivatePairTitle": "Desactivar par de tasas",
+      "derivedRateBadge": "Derivada",
+      "derivedRateNote": "Se calcula automáticamente a partir de las tasas que usted configuró. Edítela para fijar su propia tasa.",
+      "coherence": {
+        "title": "Tasas que se contradicen",
+        "conflict": "{from} a {to} está en {current}, pero sus otras tasas implican {suggested} ({deviation}% de diferencia).",
+        "involved": "Tasas involucradas: {pairs}.",
+        "anchored": "Las tasas contra {base} tienen prioridad: corrija el valor que escribió.",
+        "ambiguous": "Ninguna tasa de este grupo es contra {base}: revise cuál es la incorrecta.",
+        "review": "Revisar tasa sugerida",
+        "reviewAria": "Revisar tasa sugerida de {from} a {to}",
+        "bizumNote": "Al guardar este par también se fija USD a EUR (1 dividido entre la tasa), la tasa central de Bizum."
+      },
       "deactivatePairConfirm": "¿Desactivar el par de tasas {pair}? Se desactivarán ambas direcciones (directa e inversa) y no se podrán cotizar operaciones con esta tasa hasta crear o reactivar una nueva.",
       "pairDeactivated": "Par de tasas desactivado",
       "pairDeactivatedDesc": "Se desactivaron {count} tasas de cambio",

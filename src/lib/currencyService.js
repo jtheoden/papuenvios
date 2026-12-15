@@ -127,10 +127,13 @@ export const getAllCurrencies = async () => {
 /**
  * Get active currencies that have associated exchange rates
  * Used for selectors in remittances, products, etc. where exchange rates are needed
+ * @param {Object} [options]
+ * @param {boolean} [options.convertibleToBase] - Keep only currencies with a direct or inverse active rate to the base
+ *   currency (the storefront selector: any other currency cannot price a product and shows "price unavailable")
  * @returns {Promise<Array>} Array of active currency objects with exchange rates
  * @throws {AppError} DB_ERROR if query fails
  */
-export const getCurrenciesWithRates = async () => {
+export const getCurrenciesWithRates = async ({ convertibleToBase = false } = {}) => {
   try {
     // First get all active exchange rates to find which currencies have rates
     const { data: rates, error: ratesError } = await supabase
@@ -165,7 +168,16 @@ export const getCurrenciesWithRates = async () => {
       throw parseSupabaseError(currenciesError);
     }
 
-    return currencies || [];
+    if (!convertibleToBase) return currencies || [];
+
+    const base = (currencies || []).find((c) => c.is_base);
+    if (!base) return currencies || [];
+    const linkedToBase = new Set([base.id]);
+    (rates || []).forEach((rate) => {
+      if (rate.to_currency_id === base.id) linkedToBase.add(rate.from_currency_id);
+      if (rate.from_currency_id === base.id) linkedToBase.add(rate.to_currency_id);
+    });
+    return (currencies || []).filter((c) => linkedToBase.has(c.id));
   } catch (error) {
     if (error.code) throw error;
     const appError = handleError(error, ERROR_CODES.DB_ERROR, { operation: 'getCurrenciesWithRates' });
@@ -634,6 +646,24 @@ export const convertCurrency = async (amount, fromCurrencyCode, toCurrencyCode) 
 };
 
 /**
+ * Ids of the ACTIVE rows the database derives (exchange_rates.is_derived). Read apart on purpose: until the
+ * derived-rates migration is applied the column does not exist (42703) and the rates list must keep loading. Any other
+ * error is a real failure and surfaces: swallowing it would show derived pairs as the owner's, with "Deactivate".
+ */
+const UNDEFINED_COLUMN = '42703';
+
+const readDerivedRateIds = async () => {
+  const { data, error } = await supabase
+    .from('exchange_rates')
+    .select('id')
+    .eq('is_active', true)
+    .eq('is_derived', true);
+  if (error?.code === UNDEFINED_COLUMN) return new Set();
+  if (error) throw parseSupabaseError(error);
+  return new Set((data || []).map((row) => row.id));
+};
+
+/**
  * Get all exchange rates (ADMIN VIEW)
  * @returns {Promise<Array>} Array of exchange rate objects with related currencies
  * @throws {AppError} DB_ERROR if query fails
@@ -661,7 +691,8 @@ export const getAllExchangeRates = async () => {
       throw parseSupabaseError(error);
     }
 
-    return data || [];
+    const derivedIds = await readDerivedRateIds();
+    return (data || []).map((row) => (derivedIds.has(row.id) ? { ...row, is_derived: true } : row));
   } catch (error) {
     if (error.code) throw error;
     const appError = handleError(error, ERROR_CODES.DB_ERROR, { operation: 'getAllExchangeRates' });
