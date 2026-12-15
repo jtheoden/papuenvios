@@ -834,3 +834,23 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - Dashboard net income (daily/monthly/yearly) adds the entries of the same calendar window in America/New_York (`getBusinessWindowDates`, `manualEntriesNetByWindow`); the SQL uses the same zone for "today". A failed read shows a retry banner instead of a silently overstated net; the list is paginated (`fetchAllRows`).
 - Review findings closed: swallowed load error, 1000-row truncation, UTC `todayIso` in the service, double-click on void, missing append-only guard, unbounded date/amount.
 - Tests: unit (rules, service, panel, migration text, Dashboard) + 30 real PG17 tests (`financialEntries.standalone.test.js`). Known: voiding dates the counter-entry today, so a past period keeps the original figure (by design). Apply the migration only with explicit owner approval.
+
+## Derived exchange rates (one rate makes a currency convertible with all) — 2026-12-15
+
+- Problem: with EUR->CUP and USD->CUP configured there was no EUR<->USD row; main fails closed (no invented rates) and server RPCs read direct pairs, so the catalog showed "price unavailable" in EUR.
+- Migration `20261114120000_derived_exchange_rates.sql` + rollback (PREPARED, NOT APPLIED, needs owner approval): `exchange_rates.is_derived`, `_derived_rate_targets()` (shortest chain of the owner's rates, any hops <= 5), `refresh_derived_exchange_rates()`, statement triggers on exchange_rates and currencies, guard (a hand edit or an owner insert supersedes the derived row). USD->EUR is never derived (Bizum central rate).
+- Client: `getAllExchangeRates` reads the flag fail-soft (works before the migration); Settings labels derived pairs with text, shows them once and hides "deactivate pair".
+- Tests: 11 real-PG (`derivedExchangeRates.test.js`) + 3 unit files. Full DB suite: 9 failures, all present without the migration (payment_methods, courier, revokeExecute, createRemittance contract); 0 regressions. Adjusted `rateFunctionsAndConstraints` to count the owner's rows only.
+- NOT guaranteed: coherence between the owner's own rates (a manual EUR->USD 1.10 coexists with EUR->CUP / USD->CUP that imply 1.0833). Open decision: propagation policy.
+- Not verified: real browser / axe / 320px for the Settings badge; real screen reader.
+
+### Derived exchange rates — update 2026-12-15 (steps 2-3, rehearsal, production)
+
+- Anchor model: `src/lib/rateCoherence.js` + `RateCoherenceNotice` (conflict panel, live notices, suggestion preloaded in the edit form, nothing saved without confirmation). Tolerance 0.5%.
+- Migration hardened against the production catalog (`rate >= market_rate` CHECK, one active row per pair, canonical row per pair): derived `rate` and `market_rate` written in the same statement. 17 real-PG tests.
+- Client: `readDerivedRateIds` only tolerates 42703; currency selector keeps only currencies convertible to the base.
+- Verification: unit + a11y (axe) green, Playwright 9/9 (keyboard, 44px target, forced-colors, reduced motion, ES/EN, 320/1280 on the panel). Local rehearsal with production shape: original rows fingerprint identical, rollback idempotent.
+- **Migration APPLIED to production on 2026-12-15 via SQL Editor** (not `db push`: local/remote histories diverge, push would re-apply other migrations). Verified: 1 derived row EUR->USD 1.031915, 4 original rates intact, 0 pairs with >1 active row. Pending: `supabase migration repair --status applied 20261114120000`.
+- Not verified: real screen reader/devices; page header/tab strip overflows at 320px (pre-existing); ~15 unrelated unit tests time out under full-suite load but pass in isolation (3 still red in isolation, not triaged, files untouched).
+- Pending: client deploy (merge), help chatbot update, history actor `system`.
+

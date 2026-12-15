@@ -28,6 +28,8 @@ import {
   validateUsdEurRate
 } from '@/lib/fxRateGuards';
 import FxReferenceCard from '@/components/settings/FxReferenceCard';
+import RateCoherenceNotice from '@/components/settings/RateCoherenceNotice';
+import { findRateConflicts, previewRateChange } from '@/lib/rateCoherence';
 
 /**
  * Confirmation Modal Component with framer-motion animations
@@ -213,14 +215,35 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
   const [repriceFailed, setRepriceFailed] = useState(false);
   const [retryingReprice, setRetryingReprice] = useState(false);
 
+  // The USD<->EUR pair in EITHER orientation: saving one leg writes USD->EUR (the Bizum central rate) as its inverse.
+  const touchesBizumRate = (fromCode, toCode) => isUsdEurPair(fromCode, toCode) || isUsdEurPair(toCode, fromCode);
+
+  // Coherence (anchor model): contradictions among the owner's rates, and what typing a rate would contradict.
+  const baseCode = useMemo(() => currencies.find(c => c.is_base)?.code, [currencies]);
+  const listConflicts = useMemo(() => findRateConflicts({ rates: exchangeRates, currencies }), [exchangeRates, currencies]);
+  const previewFor = (fromCurrencyId, toCurrencyId, rate) => {
+    const value = parseFloat(rate);
+    if (!fromCurrencyId || !toCurrencyId || !(value > 0)) return [];
+    return previewRateChange({ rates: exchangeRates, currencies, change: { fromCurrencyId, toCurrencyId, rate: value } });
+  };
+  const newRateConflicts = useMemo(
+    () => previewFor(newRate.fromCurrencyId, newRate.toCurrencyId, newRate.rate),
+    [exchangeRates, currencies, newRate.fromCurrencyId, newRate.toCurrencyId, newRate.rate]
+  );
+  const editRateConflicts = useMemo(
+    () => previewFor(editingRatePair?.fromCurrencyId, editingRatePair?.toCurrencyId, editingRatePair?.rate),
+    [exchangeRates, currencies, editingRatePair?.fromCurrencyId, editingRatePair?.toCurrencyId, editingRatePair?.rate]
+  );
+
   // Check if exchange rate pair already exists (including inverse)
   const duplicateRateInfo = useMemo(() => {
     if (!newRate.fromCurrencyId || !newRate.toCurrencyId) return null;
 
-    const existingRate = exchangeRates.find(rate =>
+    // A derived row is not the owner's: creating the pair supersedes it (the database clears it on insert)
+    const existingRate = exchangeRates.find(rate => !rate.is_derived && (
       (rate.from_currency_id === newRate.fromCurrencyId && rate.to_currency_id === newRate.toCurrencyId) ||
       (rate.from_currency_id === newRate.toCurrencyId && rate.to_currency_id === newRate.fromCurrencyId)
-    );
+    ));
 
     if (existingRate) {
       const fromCurrency = currencies.find(c => c.id === existingRate.from_currency_id);
@@ -859,19 +882,35 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
   };
 
   // Start editing a rate pair
-  const handleEditRatePair = (pair) => {
+  const handleEditRatePair = (pair, suggestedRate) => {
     if (!canWriteRates) return;
     setEditingRatePair({
       fromCurrencyId: pair.directRate.from_currency_id,
       toCurrencyId: pair.directRate.to_currency_id,
-      rate: pair.directRate.rate,
+      rate: suggestedRate ?? pair.directRate.rate,
       originalRate: pair.directRate.rate,
       marketRate: pair.directRate.market_rate ?? '',
       originalMarketRate: pair.directRate.market_rate ?? '',
+      isDerived: Boolean(pair.directRate.is_derived),
       effectiveDate: pair.effectiveDate || new Date().toISOString().split('T')[0],
       fromCurrency: pair.fromCurrency,
       toCurrency: pair.toCurrency
     });
+    setShowAddRate(false);
+  };
+
+  // Opens the existing edit form with the suggested value: every guard of that form (market rate, large-change
+  // confirmation, repricing) still applies and nothing is saved until the owner confirms.
+  const handleReviewConflict = (conflict) => {
+    const { fromCurrencyId, toCurrencyId } = conflict.adjustable;
+    const pair = groupedExchangeRates.find(p =>
+      (p.directRate.from_currency_id === fromCurrencyId && p.directRate.to_currency_id === toCurrencyId)
+      || (p.directRate.from_currency_id === toCurrencyId && p.directRate.to_currency_id === fromCurrencyId)
+    );
+    if (!pair) return;
+    const sameDirection = pair.directRate.from_currency_id === fromCurrencyId;
+    const suggested = sameDirection ? conflict.suggestedRate : 1 / conflict.suggestedRate;
+    handleEditRatePair(pair, Number(suggested.toFixed(suggested >= 1 ? 4 : 6)));
     setShowAddRate(false);
   };
 
@@ -913,18 +952,27 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
   const commitRatePairUpdate = async (pair) => {
     if (!canWriteRates) return;
     try {
-      const result = await updateExchangeRatePair(
-        pair.fromCurrencyId,
-        pair.toCurrencyId,
-        pair.rate,
-        pair.effectiveDate,
-        // Only a changed, non-empty value is sent: untouched or cleared leaves the stored market rate (and the inverse row's) alone.
-        ...(pair.marketRate !== undefined && pair.marketRate !== '' && pair.marketRate !== null
-          && String(pair.marketRate) !== String(pair.originalMarketRate ?? '')
-          ? [{ marketRate: pair.marketRate }]
-          : [])
-      );
-      if (result.error) throw result.error;
+      // Only a changed, non-empty value is sent: untouched or cleared leaves the stored market rate (and the inverse row's) alone.
+      const marketChanged = pair.marketRate !== undefined && pair.marketRate !== '' && pair.marketRate !== null
+        && String(pair.marketRate) !== String(pair.originalMarketRate ?? '');
+      const result = pair.isDerived
+        // A derived pair has ONE row (USD->EUR is never derived): updating needs both legs, so editing it is
+        // "set my own rate" = the create path, which supersedes the derived rows and writes both legs.
+        ? await saveExchangeRatePair({
+          fromCurrencyId: pair.fromCurrencyId,
+          toCurrencyId: pair.toCurrencyId,
+          rate: pair.rate,
+          effectiveDate: pair.effectiveDate,
+          ...(marketChanged && { marketRate: pair.marketRate })
+        })
+        : await updateExchangeRatePair(
+          pair.fromCurrencyId,
+          pair.toCurrencyId,
+          pair.rate,
+          pair.effectiveDate,
+          ...(marketChanged ? [{ marketRate: pair.marketRate }] : [])
+        );
+      if (result?.error) throw result.error;
 
       await loadExchangeRates();
       setEditingRatePair(null);
@@ -1346,15 +1394,17 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">
+                <label htmlFor="new-rate-value" className="block text-sm font-medium mb-1">
                   {t('settings.financial.rate')}
                 </label>
                 <input
+                  id="new-rate-value"
                   type="number"
                   step="0.0001"
                   value={newRate.rate}
                   onChange={e => setNewRate({ ...newRate, rate: e.target.value })}
                   placeholder="1.0000"
+                  aria-describedby={[newRateConflicts.length ? 'new-rate-coherence' : '', touchesBizumRate(fromCurrency?.code, toCurrency?.code) ? 'new-rate-bizum-note' : ''].filter(Boolean).join(' ') || undefined}
                   className="input-style w-full"
                 />
               </div>
@@ -1387,6 +1437,13 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                   className="input-style w-full"
                 />
               </div>
+            </div>
+
+            <div className="mb-4 space-y-2">
+              <RateCoherenceNotice id="new-rate-coherence" conflicts={newRateConflicts} t={t} baseCode={baseCode} />
+              {touchesBizumRate(fromCurrency?.code, toCurrency?.code) && (
+                <p id="new-rate-bizum-note" className="text-sm text-gray-800">{t('settings.financial.coherence.bizumNote')}</p>
+              )}
             </div>
 
             {/* Visual preview of the rate and its inverse */}
@@ -1452,15 +1509,17 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="block text-sm font-medium mb-1">
+                <label htmlFor="edit-rate-value" className="block text-sm font-medium mb-1">
                   {language === 'es' ? 'Nueva Tasa' : 'New Rate'} (1 {editingRatePair.fromCurrency?.code} = ? {editingRatePair.toCurrency?.code})
                 </label>
                 <input
+                  id="edit-rate-value"
                   type="number"
                   step="0.0001"
                   value={editingRatePair.rate}
                   onChange={e => setEditingRatePair({ ...editingRatePair, rate: e.target.value })}
                   placeholder="1.0000"
+                  aria-describedby={[editRateConflicts.length ? 'edit-rate-coherence' : '', touchesBizumRate(editingRatePair.fromCurrency?.code, editingRatePair.toCurrency?.code) ? 'edit-rate-bizum-note' : ''].filter(Boolean).join(' ') || undefined}
                   className="input-style w-full"
                 />
               </div>
@@ -1518,6 +1577,13 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
               </div>
             )}
 
+            <div className="mb-4 space-y-2">
+              <RateCoherenceNotice id="edit-rate-coherence" conflicts={editRateConflicts} t={t} baseCode={baseCode} />
+              {touchesBizumRate(editingRatePair.fromCurrency?.code, editingRatePair.toCurrency?.code) && (
+                <p id="edit-rate-bizum-note" className="text-sm text-gray-800">{t('settings.financial.coherence.bizumNote')}</p>
+              )}
+            </div>
+
             <div className="flex gap-2">
               <Button
                 onClick={handleUpdateRatePair}
@@ -1570,6 +1636,14 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
           </div>
         ) : (
           <div className="space-y-4">
+            <RateCoherenceNotice
+              id="rate-coherence-list"
+              conflicts={listConflicts}
+              t={t}
+              baseCode={baseCode}
+              title={t('settings.financial.coherence.title')}
+              onReview={canWriteRates ? handleReviewConflict : undefined}
+            />
             {groupedExchangeRates.map(pair => (
               <div key={pair.pairKey} className="border rounded-lg p-4 bg-white hover:bg-gray-50 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1578,6 +1652,11 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                       <span className="font-bold text-lg">{pair.fromCurrency?.code}</span>
                       <ArrowRightLeft className="h-4 w-4 text-gray-400" />
                       <span className="font-bold text-lg">{pair.toCurrency?.code}</span>
+                      {pair.directRate.is_derived && (
+                        <span className="ml-1 rounded border border-gray-500 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800">
+                          {t('settings.financial.derivedRateBadge')}
+                        </span>
+                      )}
                     </div>
 
                     {/* Direct rate */}
@@ -1591,8 +1670,8 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                         </span>
                       </div>
 
-                      {/* Inverse rate */}
-                      {pair.inverseRate ? (
+                      {/* Inverse rate (a derived pair shows its single rate: the inverse is just 1/rate) */}
+                      {pair.directRate.is_derived ? null : pair.inverseRate ? (
                         <div className="bg-blue-50 border border-blue-200 rounded p-2">
                           <span className="text-xs text-blue-600 block mb-1">
                             {language === 'es' ? 'Tasa inversa' : 'Inverse rate'}
@@ -1613,6 +1692,9 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                       )}
                     </div>
 
+                    {pair.directRate.is_derived && (
+                      <p className="mt-2 text-xs text-gray-700">{t('settings.financial.derivedRateNote')}</p>
+                    )}
                     {canWriteRates && Number(pair.directRate.market_rate) > 0 && (
                       <div data-testid="market-rate-info" className="mt-2 text-xs text-gray-600">
                         {t('settings.financial.marketRateInfo', {
@@ -1646,6 +1728,7 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                         {language === 'es' ? 'Editar' : 'Edit'}
                       </span>
                     </Button>
+                    {!pair.directRate.is_derived && (
                     <Button
                       variant="destructive"
                       size="sm"
@@ -1659,6 +1742,7 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                         {t('settings.financial.deactivatePair')}
                       </span>
                     </Button>
+                    )}
                   </div>
                 </div>
               </div>

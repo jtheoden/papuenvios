@@ -45,7 +45,7 @@ export const CurrencyProvider = ({ children }) => {
     const loadCurrencies = async () => {
       setLoading(true);
       try {
-        const data = await getCurrenciesWithRates();
+        const data = await getCurrenciesWithRates({ convertibleToBase: true });
         if (data && data.length > 0) {
           setCurrencies(data);
           // Auto-select base currency or first one
