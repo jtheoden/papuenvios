@@ -1303,6 +1303,18 @@
       "currencyDeleteSuperAdminOnly": "Deleting a currency also deactivates its exchange rates, and only a super admin can do that.",
       "deactivatePair": "Deactivate",
       "deactivatePairTitle": "Deactivate rate pair",
+      "derivedRateBadge": "Derived",
+      "derivedRateNote": "Calculated automatically from the rates you configured. Edit it to set your own rate.",
+      "coherence": {
+        "title": "Rates that contradict each other",
+        "conflict": "{from} to {to} is {current}, but your other rates imply {suggested} ({deviation}% difference).",
+        "involved": "Rates involved: {pairs}.",
+        "anchored": "Rates against {base} take priority, so correct the value you typed.",
+        "ambiguous": "No rate in this group is against {base}, so check which one is wrong.",
+        "review": "Review suggested rate",
+        "reviewAria": "Review suggested rate for {from} to {to}",
+        "bizumNote": "Saving this pair also sets USD to EUR (1 divided by the rate), the Bizum central rate."
+      },
       "deactivatePairConfirm": "Deactivate the {pair} rate pair? Both directions (direct and inverse) will be deactivated and no operations can be quoted with this rate until a new one is created or reactivated.",
       "pairDeactivated": "Rate pair deactivated",
       "pairDeactivatedDesc": "{count} exchange rates deactivated",

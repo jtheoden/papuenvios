@@ -309,8 +309,8 @@ describeDb('rate functions fix + exchange_rates constraints', () => {
       await setRate(ids.usd, ids.cup, 790);
       await setRate(ids.cup, ids.usd, 0.001266);
       await setRate(ids.usd, ids.eur, 0.89);
-      const { rows } = await admin.query(`SELECT count(*)::int AS n FROM public.exchange_rates WHERE is_active`);
-      expect(rows[0].n).toBe(3);
+      const { rows } = await admin.query(`SELECT count(*)::int AS n FROM public.exchange_rates WHERE is_active AND NOT is_derived`);
+      expect(rows[0].n).toBe(3); // the owner's rows; derived EUR<->CUP rows are covered by derivedExchangeRates.test.js
     });
 
     it('accepts any number of INACTIVE historical rows for a pair, next to one active row', async () => {
