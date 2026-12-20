@@ -392,10 +392,10 @@ const ProductsPage = ({ onNavigate }) => {
                 return (
                   <div
                     key={`combo-${combo.id}`}
-                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-purple-200 relative ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
+                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-brand-border relative ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
                     style={staggerStyle(index)}
                   >
-                    <div className="aspect-square bg-gradient-to-br from-purple-100 to-pink-100 relative">
+                    <div className="aspect-square bg-brand-soft relative">
                       {combo.image ? (
                         <img
                           src={combo.image}
@@ -404,7 +404,7 @@ const ProductsPage = ({ onNavigate }) => {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <Package className="w-20 h-20 text-purple-300" />
+                          <Package className="w-20 h-20 text-brand-muted" aria-hidden="true" />
                         </div>
                       )}
 
@@ -417,17 +417,17 @@ const ProductsPage = ({ onNavigate }) => {
 
                       {/* Savings Badge - Top Left (only if active) */}
                       {!isComboInactive && savingsData.savings > 0 && (
-                        <div className="absolute top-2 left-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg motion-safe:animate-pulse">
+                        <div className="absolute top-2 left-2 bg-green-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg motion-safe:animate-pulse">
                           <div className="flex flex-col items-center leading-tight">
-                            <span className="text-[10px] opacity-90">{t('products.saveBadge')}</span>
+                            <span className="text-xs">{t('products.saveBadge')}</span>
                             <span className="text-sm">{currencySymbol}{savingsData.savings}</span>
-                            <span className="text-[10px] bg-white bg-opacity-20 px-2 rounded-full mt-0.5">-{savingsData.percent}%</span>
+                            <span className="text-xs mt-0.5">-{savingsData.percent}%</span>
                           </div>
                         </div>
                       )}
 
                       {/* Combo Badge - Top Right */}
-                      <div className="absolute top-2 right-2 bg-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full">
+                      <div className="absolute top-2 right-2 bg-brand text-brand-foreground ring-1 ring-white pointer-events-none text-xs font-bold px-3 py-1 rounded-full">
                         {t('products.comboBadge')}
                       </div>
                     </div>
@@ -458,7 +458,7 @@ const ProductsPage = ({ onNavigate }) => {
                         {comboUnpriced ? (
                           <p className="text-lg font-semibold text-gray-500">{t('products.priceUnavailable')}</p>
                         ) : (
-                          <p className="text-2xl font-bold text-purple-600">
+                          <p className="text-2xl font-bold text-brand-ink">
                             {currencySymbol}{comboDisplayPrice} <span className="text-sm text-gray-600">{currencyCode}</span>
                           </p>
                         )}

@@ -128,6 +128,20 @@ describe('ProductsPage combos zone shows an excerpt that can be expanded', () =>
     expectInverted(screen.getByRole('button', { name: 'products.showFewerCombos' }));
   });
 
+  it('keeps the combo cards on the brand palette: no purple or pink, gold badge with dark text, dark price', () => {
+    state.combos = manyCombos(3);
+    render(<ProductsPage onNavigate={vi.fn()} />);
+    const zone = document.getElementById('combos-zone');
+    expect(zone.innerHTML).not.toMatch(/purple|pink/);
+    const badges = screen.getAllByText('products.comboBadge');
+    expect(badges).toHaveLength(3);
+    const badgeClasses = badges[0].className.split(' ');
+    ['bg-brand', 'text-brand-foreground', 'ring-1', 'ring-white', 'pointer-events-none'].forEach((c) =>
+      expect(badgeClasses).toContain(c));
+    const price = zone.querySelector('p.text-2xl');
+    expect(price.className.split(' ')).toContain('text-brand-ink');
+  });
+
   it('shows no toggle when all combos fit in the excerpt', () => {
     state.combos = manyCombos(6);
     render(<ProductsPage onNavigate={vi.fn()} />);
