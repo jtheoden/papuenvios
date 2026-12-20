@@ -110,17 +110,22 @@ describe('ProductsPage combos zone shows an excerpt that can be expanded', () =>
     expect(shown(9)).toBe(6);
   });
 
-  it('styles the toggle with the theme brand tokens (gold background, dark text) in both states', () => {
+  it('styles the toggle with the inverted theme brand tokens (dark background, gold text) in both states', () => {
     state.combos = manyCombos(9);
     render(<ProductsPage onNavigate={vi.fn()} />);
+    const expectInverted = (button) => {
+      const classes = button.className.split(' ');
+      expect(classes).toContain('bg-brand-foreground');
+      expect(classes).toContain('text-brand');
+      expect(classes).toContain('hover:underline');
+      expect(classes).not.toContain('bg-brand');
+      expect(classes).not.toContain('text-brand-foreground');
+      expect(classes).not.toContain('hover:bg-brand-hover');
+    };
     const expand = screen.getByRole('button', { name: 'products.viewAllCombos' });
-    expect(expand.className).toMatch(/\bbg-brand\b/);
-    expect(expand.className).toMatch(/\btext-brand-foreground\b/);
-    expect(expand.className).not.toMatch(/\bborder-input\b|\bbg-background\b/);
+    expectInverted(expand);
     fireEvent.click(expand);
-    const collapse = screen.getByRole('button', { name: 'products.showFewerCombos' });
-    expect(collapse.className).toMatch(/\bbg-brand\b/);
-    expect(collapse.className).toMatch(/\btext-brand-foreground\b/);
+    expectInverted(screen.getByRole('button', { name: 'products.showFewerCombos' }));
   });
 
   it('shows no toggle when all combos fit in the excerpt', () => {

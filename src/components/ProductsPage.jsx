@@ -508,7 +508,7 @@ const ProductsPage = ({ onNavigate }) => {
             {combosCollapsible && (
               <div className="mb-12 text-center">
                 <Button
-                  variant="brand"
+                  variant="brand-inverse"
                   onClick={() => setShowAllCombos((open) => !open)}
                   aria-expanded={showAllCombos}
                   aria-controls="combos-zone"
