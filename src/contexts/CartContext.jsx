@@ -12,13 +12,18 @@ const useLocalStorage = (key, initialValue) => {
     }
   });
 
+  // The updater runs on React's latest state, so several calls in the same tick chain on each other
+  // (reading the render-time value made the last call win and drop the others).
   const setValue = (value) => {
-    try {
-      const valueToStore = value instanceof Function ? value(storedValue) : value;
-      setStoredValue(valueToStore);
-      window.localStorage.setItem(key, JSON.stringify(valueToStore));
-    } catch (error) {
-    }
+    setStoredValue((previous) => {
+      const valueToStore = value instanceof Function ? value(previous) : value;
+      try {
+        window.localStorage.setItem(key, JSON.stringify(valueToStore));
+      } catch (error) {
+        // Storage can be full or blocked: the in-memory cart still works.
+      }
+      return valueToStore;
+    });
   };
 
   return [storedValue, setValue];

@@ -28,4 +28,37 @@ describe('CartContext.replaceCart', () => {
     act(() => result.current.clearCart());
     expect(result.current.cart).toEqual([]);
   });
+
+  it('applies several updates made in the same tick on top of each other (remove many, add many)', () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+    act(() => {
+      result.current.addToCart({ id: 'a' });
+      result.current.addToCart({ id: 'b' });
+      result.current.addToCart({ id: 'c' });
+    });
+    expect(result.current.cart.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+
+    act(() => {
+      result.current.removeFromCart('a');
+      result.current.removeFromCart('c');
+    });
+
+    expect(result.current.cart.map((i) => i.id)).toEqual(['b']);
+    expect(JSON.parse(window.localStorage.getItem('cart')).map((i) => i.id)).toEqual(['b']);
+  });
+
+  it('chains a quantity change and a removal made in the same tick', () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+    act(() => {
+      result.current.addToCart({ id: 'a' });
+      result.current.addToCart({ id: 'b' });
+    });
+
+    act(() => {
+      result.current.updateCartQuantity('a', 5);
+      result.current.removeFromCart('b');
+    });
+
+    expect(result.current.cart).toEqual([{ id: 'a', quantity: 5 }]);
+  });
 });
