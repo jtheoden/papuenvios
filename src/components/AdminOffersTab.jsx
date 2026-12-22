@@ -48,6 +48,8 @@ import { logActivity } from '@/lib/activityLogger';
 import { useRealtimeOffers } from '@/hooks/useRealtimeSubscription';
 import { getPrimaryButtonStyle } from '@/lib/styleUtils';
 import { normalizeDiscountType } from '@/lib/offerRules';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 const AdminOffersTab = () => {
   const { t, language } = useLanguage();
@@ -424,6 +426,8 @@ const AdminOffersTab = () => {
       (filterActive === 'inactive' && !offer.is_active);
     return matchesSearch && matchesFilter;
   });
+
+  const offersPagination = usePagination(filteredOffers, 10, `${filterActive}|${searchTerm}`);
 
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
@@ -881,7 +885,7 @@ const AdminOffersTab = () => {
             </p>
           </div>
         ) : (
-          filteredOffers.map((offer) => (
+          offersPagination.pageItems.map((offer) => (
             <motion.div
               key={offer.id}
               initial={{ opacity: 0, y: 10 }}
@@ -1184,6 +1188,7 @@ const AdminOffersTab = () => {
           ))
         )}
         </LoadingState>
+        <PaginationBar pagination={offersPagination} label={t('offers.title')} />
       </div>
     </div>
   );

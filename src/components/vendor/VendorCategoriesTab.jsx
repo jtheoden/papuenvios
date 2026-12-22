@@ -10,6 +10,8 @@ import { createCategory, updateCategory, deleteCategory } from '@/lib/productSer
 import { bulkDeleteCategories, previewBulkDeleteCategories } from '@/lib/bulkDeleteService';
 import { useRealtimeCategories } from '@/hooks/useRealtimeSubscription';
 import BulkDeleteBar from '@/components/tables/BulkDeleteBar';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 /**
  * Vendor Categories Tab Component
@@ -236,6 +238,8 @@ const VendorCategoriesTab = ({ categories, onCategoriesChange, visualSettings })
     }
   };
 
+  const categoriesPagination = usePagination(categories, 10);
+
   const handleCancelDelete = () => {
     setConfirmingDeleteId(null);
   };
@@ -422,7 +426,7 @@ const VendorCategoriesTab = ({ categories, onCategoriesChange, visualSettings })
           </p>
         ) : (
           <ul className="space-y-2">
-            {categories.map(c => {
+            {categoriesPagination.pageItems.map(c => {
               const isConfirming = confirmingDeleteId === c.id;
               const isDeleting = deletingCategoryId === c.id;
               const categoryName = language === 'es' ? (c.name_es || c.es) : (c.name_en || c.en);
@@ -546,6 +550,7 @@ const VendorCategoriesTab = ({ categories, onCategoriesChange, visualSettings })
             })}
           </ul>
         )}
+        <PaginationBar pagination={categoriesPagination} />
       </motion.div>
 
       {isSuperAdmin && (

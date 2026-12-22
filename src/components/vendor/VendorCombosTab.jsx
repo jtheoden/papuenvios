@@ -17,6 +17,8 @@ import { logActivity } from '@/lib/activityLogger';
 import { hasAdminComboFields } from '@/lib/adminCatalogColumns';
 import ComboProductPicker from '@/components/vendor/ComboProductPicker';
 import CombosReadyPanel from '@/components/vendor/CombosReadyPanel';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 /**
  * Vendor Combos Tab Component
@@ -473,6 +475,8 @@ const VendorCombosTab = ({
   const currencySymbol = selectedCurrencyObj?.symbol || '$';
   const currencyCode = selectedCurrencyObj?.code || selectedCurrencyCode || 'USD';
 
+  const combosPagination = usePagination(combos, 12);
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
       <CombosReadyPanel refreshKey={combos} onReactivated={() => refreshCombos?.(true)} />
@@ -884,7 +888,7 @@ const VendorCombosTab = ({
 
       {/* Combos Grid - Responsive: list on mobile, grid on larger screens */}
       <div className="flex flex-col gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
-        {combos.map(c => {
+        {combosPagination.pageItems.map(c => {
           const totalItems = (c.products || []).reduce((sum, productId) => {
             const quantity = c.productQuantities?.[productId] || 1;
             return sum + quantity;
@@ -1080,6 +1084,7 @@ const VendorCombosTab = ({
           );
         })}
       </div>
+      <PaginationBar pagination={combosPagination} />
     </motion.div>
   );
 };

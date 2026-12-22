@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from '@/components/ui/use-toast';
 import { toggleTestimonialVisibility, toggleTestimonialVerification } from '@/lib/testimonialService';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 /**
  * Vendor Management Tab Component
@@ -67,6 +69,8 @@ const VendorManagementTab = ({ testimonials, onTestimonialsRefresh }) => {
     }
   };
 
+  const testimonialsPagination = usePagination(testimonials, 10);
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div>
@@ -79,7 +83,7 @@ const VendorManagementTab = ({ testimonials, onTestimonialsRefresh }) => {
               {t('vendor.management.noTestimonials')}
             </p>
           ) : (
-            testimonials.map(testimonial => (
+            testimonialsPagination.pageItems.map(testimonial => (
               <div
                 key={testimonial.id}
                 className="flex flex-col sm:flex-row sm:justify-between sm:items-center p-3 border-b hover:bg-gray-50 transition-colors gap-3"
@@ -159,6 +163,7 @@ const VendorManagementTab = ({ testimonials, onTestimonialsRefresh }) => {
             ))
           )}
         </div>
+        <PaginationBar pagination={testimonialsPagination} />
       </div>
     </motion.div>
   );
