@@ -12,6 +12,13 @@
     "disclaimer": "Ayuda informativa estática; no ejecuta acciones ni reemplaza los procedimientos oficiales."
   },
   "common": {
+    "pagination": {
+      "label": "Paginación",
+      "range": "Mostrando {from}-{to} de {total}",
+      "page": "Página {page} de {total}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    },
     "confirmDialog": {
       "title": "Confirmar",
       "deleteTitle": "Confirmar eliminación",

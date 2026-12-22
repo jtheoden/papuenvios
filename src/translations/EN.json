@@ -12,6 +12,13 @@
     "disclaimer": "Static informational help; it does not perform actions or replace official procedures."
   },
   "common": {
+    "pagination": {
+      "label": "Pagination",
+      "range": "Showing {from}-{to} of {total}",
+      "page": "Page {page} of {total}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
     "confirmDialog": {
       "title": "Please confirm",
       "deleteTitle": "Confirm deletion",
