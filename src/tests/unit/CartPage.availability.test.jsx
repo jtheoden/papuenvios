@@ -387,6 +387,24 @@ describe('CartPage - availability sync with the live catalog', () => {
     });
   });
 
+  describe('combo waiting for the admin to reactivate it', () => {
+    it('says the products are back and the combo returns soon, instead of the generic message', () => {
+      state.cart = [{
+        id: 'c1', name: 'c1', name_es: 'c1', products: ['p1'], base_price: 5, profit_margin: 30, final_price: 6.5,
+        base_currency_id: USD, quantity: 1,
+      }];
+      state.availability = ready({
+        unavailableIds: ['c1'], insufficientIds: [], blocking: true,
+        lines: new Map([['c1', { status: 'unavailable', pendingReactivation: true }]]),
+      });
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      expect(screen.getByText('cart.availability.pendingReactivation')).toBeInTheDocument();
+      expect(screen.queryByText('cart.availability.unavailable')).toBeNull();
+      expect(screen.queryByRole('list', { name: 'cart.availability.components.title' })).toBeNull();
+    });
+  });
+
   describe('right before the order is created', () => {
     it('re-reads the catalog and does not create the order when something is no longer available', async () => {
       state.availability = {

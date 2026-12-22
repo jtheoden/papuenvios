@@ -2077,6 +2077,7 @@
     "availability": {
       "blocked": "Some items in your cart can no longer be bought as they are. Review them to continue.",
       "unavailable": "No longer available. Remove it from the cart to continue.",
+      "pendingReactivation": "The products of this combo are available again; the combo will be back on sale soon. For now, remove it from the cart to continue.",
       "insufficient": "Only {available} left. Adjust the quantity to continue.",
       "outOfStock": "Out of stock for now. Remove it from the cart to continue.",
       "adjust": "Adjust to the units available",

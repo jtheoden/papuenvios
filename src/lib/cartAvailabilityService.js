@@ -26,6 +26,20 @@ const readHiddenComponentNames = async (comboIds) => {
   }
 };
 
+// Combos the system switched off whose products are all back (only the admin's reactivation is missing).
+// Cosmetic like the names: a failure only means the generic message is shown.
+const readAwaitingReactivation = async (comboIds) => {
+  if (comboIds.length === 0) return [];
+  try {
+    const { data, error } = await supabase.rpc('get_combos_awaiting_reactivation', { p_combo_ids: comboIds });
+    if (error) throw parseSupabaseError(error);
+    return (data || []).map((row) => row.combo_id);
+  } catch (error) {
+    logError(error, { operation: 'fetchCartSnapshot - awaiting reactivation' });
+    return [];
+  }
+};
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
@@ -34,7 +48,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Public RLS hides inactive rows, so an item the cart holds but this read does not return cannot be bought.
  *
  * @param {Array<object>} cart
- * @returns {Promise<{products: Map, combos: Map, stock: Map, names: Map, switchedOff: Map, requestedIds: Set<string>}>}
+ * @returns {Promise<{products: Map, combos: Map, stock: Map, names: Map, switchedOff: Map, awaitingReactivation: Set, requestedIds: Set<string>}>}
  * @throws {AppError} when a read fails (callers fail open: the server still refuses what cannot be sold)
  */
 export const fetchCartSnapshot = async (cart) => {
@@ -42,11 +56,12 @@ export const fetchCartSnapshot = async (cart) => {
   const productIds = lines.filter((item) => !isComboLine(item)).map((item) => item.id);
   const comboIds = lines.filter(isComboLine).map((item) => item.id);
   const requestedIds = new Set([...productIds, ...comboIds]);
-  const snapshot = { products: new Map(), combos: new Map(), stock: new Map(), names: new Map(), switchedOff: new Map(), requestedIds };
+  const snapshot = { products: new Map(), combos: new Map(), stock: new Map(), names: new Map(), switchedOff: new Map(), awaitingReactivation: new Set(), requestedIds };
   if (requestedIds.size === 0) return snapshot;
 
   // Started first and in parallel: a cart made only of combos that are off sale (hidden from a visitor) must still get it.
   const hiddenPromise = readHiddenComponentNames(comboIds);
+  const awaitingPromise = readAwaitingReactivation(comboIds);
   const applyHidden = (rows) => rows.forEach((row) => {
     snapshot.names.set(row.product_id, { name_es: row.name_es, name_en: row.name_en });
     snapshot.switchedOff.set(row.combo_id, [...(snapshot.switchedOff.get(row.combo_id) || []), row.product_id]);
@@ -66,6 +81,7 @@ export const fetchCartSnapshot = async (cart) => {
   const allProductIds = [...new Set([...productIds, ...comboRows.flatMap((row) => (row.combo_items || []).map((i) => i.product_id))])];
   if (allProductIds.length === 0) {
     applyHidden(await hiddenPromise);
+    (await awaitingPromise).forEach((id) => snapshot.awaitingReactivation.add(id));
     return snapshot;
   }
 
@@ -89,6 +105,7 @@ export const fetchCartSnapshot = async (cart) => {
     snapshot.names.set(row.id, { name_es: row.name_es, name_en: row.name_en });
   });
   applyHidden(hiddenNames);
+  (await awaitingPromise).forEach((id) => snapshot.awaitingReactivation.add(id));
 
   // The reserve RPC skips expired batches, so they are not stock for the customer either.
   const cutoff = today();
