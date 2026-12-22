@@ -4,12 +4,13 @@ import { evaluateCartAvailability, AVAILABILITY } from '@/lib/cartAvailability';
 const product = (id, extra = {}) => ({ id, is_active: true, ...extra });
 const combo = (id, items, extra = {}) => ({ id, is_active: true, items, ...extra });
 
-const snapshot = ({ products = [], combos = [], stock = {}, names = {}, switchedOff = {} } = {}) => ({
+const snapshot = ({ products = [], combos = [], stock = {}, names = {}, switchedOff = {}, awaiting = [] } = {}) => ({
   products: new Map(products.map((p) => [p.id, p])),
   combos: new Map(combos.map((c) => [c.id, c])),
   stock: new Map(Object.entries(stock)),
   names: new Map(Object.entries(names)),
-  switchedOff: new Map(Object.entries(switchedOff))
+  switchedOff: new Map(Object.entries(switchedOff)),
+  awaitingReactivation: new Set(awaiting)
 });
 
 const productLine = (id, quantity = 1) => ({ id, quantity, name: id });
@@ -136,6 +137,30 @@ describe('evaluateCartAvailability', () => {
     it('shows no list for a combo switched off by hand (the server reports no components for it)', () => {
       const result = evaluateCartAvailability([comboLine('c1')], snapshot({ names }));
       expect(result.lines.get('c1')).toEqual({ status: AVAILABILITY.UNAVAILABLE });
+    });
+  });
+
+  describe('combo waiting only for the admin to reactivate it', () => {
+    it('is unavailable but flagged: its products are back and the combo returns soon', () => {
+      const result = evaluateCartAvailability([comboLine('c1')], snapshot({ awaiting: ['c1'] }));
+      expect(result.lines.get('c1')).toEqual({ status: AVAILABILITY.UNAVAILABLE, pendingReactivation: true });
+      expect(result.blocking).toBe(true);
+      expect(result.unavailableIds).toEqual(['c1']);
+    });
+
+    it('names the components instead when some are still off (never both messages)', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({ awaiting: ['c1'], switchedOff: { c1: ['p2'] }, names: { p2: { name_es: 'Huevos', name_en: 'Eggs' } } })
+      );
+      const line = result.lines.get('c1');
+      expect(line.pendingReactivation).toBeUndefined();
+      expect(line.components).toHaveLength(1);
+    });
+
+    it('does not flag a combo switched off by hand, nor a plain product with the same id', () => {
+      expect(evaluateCartAvailability([comboLine('c1')], snapshot()).lines.get('c1')).toEqual({ status: AVAILABILITY.UNAVAILABLE });
+      expect(evaluateCartAvailability([productLine('c1')], snapshot({ awaiting: ['c1'] })).lines.get('c1')).toEqual({ status: AVAILABILITY.UNAVAILABLE });
     });
   });
 

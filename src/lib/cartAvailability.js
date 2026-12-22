@@ -6,6 +6,7 @@
  *   stock:    Map<productId, number>                available units (active batches that have not expired)
  *   names:    Map<productId, { name_es, name_en }>  optional; labels for the component detail of a combo line
  *   switchedOff: Map<comboId, productId[]>      optional; components the server reports for combos that are off sale
+ *   awaitingReactivation: Set<comboId>          optional; combos the system switched off whose products are all back
  *
  * A line missing from the snapshot is unavailable: the public catalog hides inactive rows (RLS) and deleted
  * rows do not exist, so "not returned" means "cannot be bought". The server refuses the same cases
@@ -33,7 +34,8 @@ const withName = (component, snapshot) => {
  * What one unit of the line needs.
  * - { demand }: units of each product, when the line can be bought.
  * - { components }: the components that block a combo (inactive or missing); [] for a plain product or a combo that was
- *   switched off by hand. A combo the system switched off lists the components that caused it.
+ *   switched off by hand. A combo the system switched off lists the components that caused it; when they are all back
+ *   it returns { pendingReactivation: true } (only the admin's reactivation is missing).
  */
 const unitDemand = (item, snapshot) => {
   if (!isComboLine(item)) {
@@ -44,6 +46,10 @@ const unitDemand = (item, snapshot) => {
     // A combo the system switched off because of its components still names them (the server reports components
     // only for those combos); one switched off by hand, or deleted, has none to name.
     const switchedOff = snapshot.switchedOff?.get(item.id) || [];
+    if (switchedOff.length === 0 && snapshot.awaitingReactivation?.has(item.id)) {
+      // Its products are back: only the admin's reactivation is missing.
+      return { components: [], pendingReactivation: true };
+    }
     return { components: switchedOff.map((id) => withName({ id, status: 'inactive' }, snapshot)) };
   }
 
@@ -84,11 +90,13 @@ export const evaluateCartAvailability = (cart, snapshot) => {
   const totalDemand = new Map();
 
   for (const item of cart || []) {
-    const { demand, components } = unitDemand(item, snapshot);
+    const { demand, components, pendingReactivation } = unitDemand(item, snapshot);
     if (!demand) {
       lines.set(item.id, components.length > 0
         ? { status: AVAILABILITY.UNAVAILABLE, components }
-        : { status: AVAILABILITY.UNAVAILABLE });
+        : pendingReactivation
+          ? { status: AVAILABILITY.UNAVAILABLE, pendingReactivation: true }
+          : { status: AVAILABILITY.UNAVAILABLE });
       continue;
     }
     const quantity = Number(item.quantity) || 0;

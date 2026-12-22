@@ -1703,7 +1703,9 @@ const CartPage = ({ onNavigate }) => {
                             {language === 'es' ? 'Subtotal: ' : 'Subtotal: '}{displayCurrencySymbol}{convertedItemTotal.toFixed(2)} {displayCurrencyCode}
                           </p>
                           {lineAvailability?.status === AVAILABILITY.UNAVAILABLE && (
-                            <p className="mt-2 text-sm font-semibold text-red-700">{t('cart.availability.unavailable')}</p>
+                            <p className="mt-2 text-sm font-semibold text-red-700">
+                              {lineAvailability.pendingReactivation ? t('cart.availability.pendingReactivation') : t('cart.availability.unavailable')}
+                            </p>
                           )}
                           {lineAvailability?.components?.length > 0 && (
                             <div className="mt-2">

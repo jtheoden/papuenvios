@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const state = { tables: {}, calls: [], rpc: { data: [], error: null }, rpcCalls: [] };
+const state = { tables: {}, calls: [], rpc: { data: [], error: null }, rpcByName: {}, rpcCalls: [] };
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: (fn, args) => {
       state.rpcCalls.push([fn, args]);
-      return Promise.resolve(state.rpc);
+      return Promise.resolve(state.rpcByName[fn] ?? (fn === 'get_combos_awaiting_reactivation' ? { data: [], error: null } : state.rpc));
     },
     from: (table) => {
       const call = { table, filters: [] };
@@ -34,6 +34,7 @@ describe('fetchCartSnapshot', () => {
     state.tables = {};
     state.calls = [];
     state.rpc = { data: [], error: null };
+    state.rpcByName = {};
     state.rpcCalls = [];
   });
 
@@ -112,7 +113,7 @@ describe('fetchCartSnapshot', () => {
 
       const snapshot = await fetchCartSnapshot([comboLine('c1'), comboLine('c2')]);
 
-      expect(state.rpcCalls).toEqual([['get_combo_unavailable_components', { p_combo_ids: ['c1', 'c2'] }]]);
+      expect(state.rpcCalls).toContainEqual(['get_combo_unavailable_components', { p_combo_ids: ['c1', 'c2'] }]);
       expect(snapshot.names.get('p2')).toEqual({ name_es: 'Huevos', name_en: 'Eggs' });
     });
 
@@ -133,6 +134,25 @@ describe('fetchCartSnapshot', () => {
       const snapshot = await fetchCartSnapshot([comboLine('c1')]);
 
       expect(snapshot.switchedOff.get('c1')).toEqual(['p2', 'p3']);
+    });
+
+    it('asks which combos only wait for the admin to reactivate them, in the same round, and remembers them', async () => {
+      state.tables = { combo_products: { data: [], error: null }, products: { data: [], error: null }, inventory: { data: [], error: null } };
+      state.rpcByName = { get_combos_awaiting_reactivation: { data: [{ combo_id: 'c2' }], error: null } };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1'), comboLine('c2')]);
+
+      expect(state.rpcCalls).toContainEqual(['get_combos_awaiting_reactivation', { p_combo_ids: ['c1', 'c2'] }]);
+      expect([...snapshot.awaitingReactivation]).toEqual(['c2']);
+    });
+
+    it('never blocks the cart when that check fails: the generic message is shown instead', async () => {
+      state.tables = { combo_products: { data: [], error: null }, products: { data: [], error: null }, inventory: { data: [], error: null } };
+      state.rpcByName = { get_combos_awaiting_reactivation: { data: null, error: { message: 'boom', code: 'XX000' } } };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1')]);
+
+      expect([...snapshot.awaitingReactivation]).toEqual([]);
     });
 
     it('does not call the server when the cart has no combos', async () => {

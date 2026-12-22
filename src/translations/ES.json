@@ -2085,6 +2085,7 @@
     "availability": {
       "blocked": "Algunos artículos de tu carrito ya no se pueden comprar tal como están. Revísalos para continuar.",
       "unavailable": "Ya no está disponible. Quítalo del carrito para continuar.",
+      "pendingReactivation": "Los productos de este combo ya están disponibles; el combo volverá a la venta pronto. Por ahora quítalo del carrito para continuar.",
       "insufficient": "Solo quedan {available} disponibles. Ajusta la cantidad para continuar.",
       "outOfStock": "Sin stock por ahora. Quítalo del carrito para continuar.",
       "adjust": "Ajustar a las unidades disponibles",
