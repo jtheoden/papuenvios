@@ -900,3 +900,8 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - Client: `cartAvailabilityService` asks for it in parallel with the names (a failure only means the generic message), `snapshot.awaitingReactivation`, `cartAvailability` line flag `pendingReactivation`, CartPage message ES/EN. Components still listed win over this message (never both).
 - Rollout order: the migration is purely additive, so it can be applied BEFORE the deploy without changing what the deployed client shows (lesson of v0.2.0, where a data change went out ahead of the client). Not applied to production yet at the time of writing.
 - Known limit: a combo switched off by the system whose product is back but short of stock still shows the generic message (the cart cannot read stock of a combo it cannot see).
+
+### 2026-12-22 — Admin: panel de combos listos para activar (branch `feat/admin-combos-ready-panel`, version 0.3.0)
+- New `CombosReadyPanel` at the top of the Combos tab, admin only: lists the combos the system switched off whose components are ALL available again (`list_combo_reactivation_candidates`), with "Activar" per combo and "Activar todos" (`reactivate_combos`, which revalidates availability on the server, so a stale row is refused and reported, never wrongly activated). Unlike the dialog, "Ahora no" does not hide it: it stays while there is something ready. Re-checks when the combos list changes; a failed check hides it.
+- No database change (reuses the two existing admin-only functions), so there is no ordering risk between data and client for this deploy. MINOR bump (0.2.1 -> 0.3.0): new admin feature.
+- Help (`combo-auto-deactivation`) updated ES/EN. Not verified in a real browser as admin (the preview has no admin session).

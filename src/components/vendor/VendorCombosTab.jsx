@@ -16,6 +16,7 @@ import { getHeadingStyle, getPrimaryButtonStyle } from '@/lib/styleUtils';
 import { logActivity } from '@/lib/activityLogger';
 import { hasAdminComboFields } from '@/lib/adminCatalogColumns';
 import ComboProductPicker from '@/components/vendor/ComboProductPicker';
+import CombosReadyPanel from '@/components/vendor/CombosReadyPanel';
 
 /**
  * Vendor Combos Tab Component
@@ -474,6 +475,8 @@ const VendorCombosTab = ({
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+      <CombosReadyPanel refreshKey={combos} onReactivated={() => refreshCombos?.(true)} />
+
       {/* Currency Selector and Add Button */}
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
