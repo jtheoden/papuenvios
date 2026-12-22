@@ -64,12 +64,16 @@ export const CartProvider = ({ children }) => {
 
   const clearCart = () => setCart([]);
 
+  // Whole-cart swap used by the catalog sync (price refresh); callers pass an already-built array.
+  const replaceCart = (nextCart) => setCart(nextCart);
+
   const value = {
     cart,
     addToCart,
     removeFromCart,
     updateCartQuantity,
-    clearCart
+    clearCart,
+    replaceCart
   };
 
   return (

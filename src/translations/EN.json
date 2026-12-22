@@ -2062,6 +2062,19 @@
       "title": "Welcome back!",
       "description": "Continue with your purchase where you left off."
     },
+    "availability": {
+      "blocked": "Some items in your cart can no longer be bought as they are. Review them to continue.",
+      "unavailable": "No longer available. Remove it from the cart to continue.",
+      "insufficient": "Only {available} left. Adjust the quantity to continue.",
+      "outOfStock": "Out of stock for now. Remove it from the cart to continue.",
+      "adjust": "Adjust to the units available",
+      "removeUnavailable": "Remove unavailable items",
+      "checkoutBlocked": "Resolve the flagged items to continue with your order.",
+      "recheckBlocked": "While you were confirming, an item stopped being available or its stock changed. No order was created: review your cart.",
+      "priceChanged": "The price changed in the catalog and your cart now shows the current one: {names}.",
+      "pricesChangedAbort": "The price of an item changed in the catalog. The order was not created: review the total and confirm again.",
+      "dismiss": "Dismiss price notice"
+    },
     "stock": {
       "insufficient": "One of the products in your order no longer has enough stock. Your cart is kept: review the quantities and try again.",
       "insufficientItem": "\"{name}\" no longer has enough stock (available: {available}). Your cart is kept: adjust the quantity and try again.",
