@@ -770,6 +770,12 @@
     }
   },
   "vendor": {
+    "comboReady": {
+      "title": "Combos listos para volver a la venta",
+      "description": "El sistema los apagó y ya tienen todos sus productos disponibles. Actívalos cuando quieras.",
+      "activate": "Activar",
+      "activateAll": "Activar todos"
+    },
     "comboReactivation": {
       "title": "Combos listos para volver a la venta",
       "description": "Estos combos se desactivaron automáticamente cuando un producto dejó de estar disponible. Ya tienen todos sus productos disponibles. Elige cuáles activar.",

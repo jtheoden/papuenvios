@@ -762,6 +762,12 @@
     }
   },
   "vendor": {
+    "comboReady": {
+      "title": "Combos ready to go back on sale",
+      "description": "The system switched them off and all their products are available again. Activate them whenever you want.",
+      "activate": "Activate",
+      "activateAll": "Activate all"
+    },
     "comboReactivation": {
       "title": "Combos ready to go back on sale",
       "description": "These combos were switched off automatically when a product became unavailable. All their products are available again. Choose which ones to activate.",
