@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Filter, ShoppingCart, Plus, Package, Upload, X, ChevronLeft, ChevronRight, Tag } from 'lucide-react';
+import { Search, Filter, ShoppingCart, Plus, Package, Upload, X, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useBusiness } from '@/contexts/BusinessContext';
@@ -24,6 +24,10 @@ const UNPRICED_BREAKDOWN = { original: null, discount: '0.00', final: null, hasD
 
 // Entrance stagger: only the first cards animate, so a long catalog never waits on its own animation.
 const STAGGERED_CARDS = 6;
+// Combos zone shows an excerpt; the rest unfolds on demand so products are never pushed far down.
+const COMBOS_PREVIEW = 6;
+// Stretched button: the whole card is clickable and focusable through one real button in its title.
+const CARD_LINK_CLASS = 'text-left focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[""] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:-outline-offset-4 focus-visible:after:outline-blue-700';
 const staggerClass = (index) => (index < STAGGERED_CARDS ? 'motion-safe:animate-enter' : '');
 const staggerStyle = (index) => (index < STAGGERED_CARDS ? { '--stagger-index': index } : undefined);
 
@@ -31,9 +35,9 @@ const staggerStyle = (index) => (index < STAGGERED_CARDS ? { '--stagger-index': 
 const CatalogSkeleton = () => (
   <>
     <SkeletonBox className="mb-4 h-8 w-48" />
-    <div className="mb-12 flex gap-6 overflow-hidden pb-4">
+    <div className="mb-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="glass-effect w-[300px] flex-shrink-0 overflow-hidden rounded-2xl">
+        <div key={i} className="glass-effect overflow-hidden rounded-2xl">
           <SkeletonBox className="aspect-square w-full rounded-none" />
           <div className="space-y-3 p-4">
             <SkeletonBox className="h-6 w-3/4" />
@@ -67,13 +71,11 @@ const ProductsPage = ({ onNavigate }) => {
   const { selectedCurrency, setSelectedCurrency, currencySymbol, currencyCode, convertAmount, currencyMap } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [showAllCombos, setShowAllCombos] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [editingProduct, setEditingProduct] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
-  const combosScrollRef = useRef(null);
-  const [showLeftArrow, setShowLeftArrow] = useState(false);
-  const [showRightArrow, setShowRightArrow] = useState(false);
 
   const { categoryInfo, categoryDiscountPercent } = useUserDiscounts();
   const userCategory = categoryInfo.category || 'regular';
@@ -191,6 +193,10 @@ const ProductsPage = ({ onNavigate }) => {
       : (combos || [])
   ), [combos, searchTerm]);
 
+  // A search always reveals every match: hiding results behind the toggle would read as "not found".
+  const combosCollapsible = !searchTerm && filteredCombos.length > COMBOS_PREVIEW;
+  const visibleCombos = combosCollapsible && !showAllCombos ? filteredCombos.slice(0, COMBOS_PREVIEW) : filteredCombos;
+
   const handleAddToCart = (product) => {
     addToCart(product);
     const productName = language === 'es'
@@ -201,39 +207,6 @@ const ProductsPage = ({ onNavigate }) => {
       description: `${productName} ${t('products.addedToCartDesc')}`,
     });
   };
-
-  // Carousel navigation functions
-  const scrollCombos = (direction) => {
-    if (combosScrollRef.current) {
-      const scrollAmount = 400;
-      const newScrollLeft = direction === 'left'
-        ? combosScrollRef.current.scrollLeft - scrollAmount
-        : combosScrollRef.current.scrollLeft + scrollAmount;
-
-      combosScrollRef.current.scrollTo({
-        left: newScrollLeft,
-        behavior: 'smooth'
-      });
-    }
-  };
-
-  const checkScrollButtons = () => {
-    if (combosScrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = combosScrollRef.current;
-      setShowLeftArrow(scrollLeft > 0);
-      setShowRightArrow(scrollLeft < scrollWidth - clientWidth - 10);
-    }
-  };
-
-  // Check scroll buttons when combos change
-  useEffect(() => {
-    checkScrollButtons();
-    const scrollContainer = combosScrollRef.current;
-    if (scrollContainer) {
-      scrollContainer.addEventListener('scroll', checkScrollButtons);
-      return () => scrollContainer.removeEventListener('scroll', checkScrollButtons);
-    }
-  }, [filteredCombos]);
 
   // Prices are the stored final_price of each item; an unresolved price is null (never 0).
   const getComboPrice = useCallback((combo) => getComboPriceInCurrency(combo, {
@@ -342,12 +315,13 @@ const ProductsPage = ({ onNavigate }) => {
               />
             </div>
             
-            <div className="flex items-center space-x-2">
-              <Filter className="w-5 h-5 text-gray-400" />
+            <div className="flex items-center space-x-2 min-w-0">
+              <Filter className="w-5 h-5 text-gray-400 flex-shrink-0" aria-hidden="true" />
               <select
                 value={selectedCategory}
+                aria-label={t('products.categoryFilter')}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="min-w-0 flex-1 md:flex-none px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="all">{t('products.categories.all')}</option>
                 {categories.map(category => (
@@ -380,45 +354,12 @@ const ProductsPage = ({ onNavigate }) => {
               className="mb-4"
             >
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold" >🎁 <span style={getHeadingStyle(visualSettings)}>{t('products.specialCombos')}</span></h2>
-                {filteredCombos.length > 3 && (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => scrollCombos('left')}
-                      disabled={!showLeftArrow}
-                      className="rounded-full w-10 h-10 p-0"
-                      aria-label={t('products.scrollLeft')}
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => scrollCombos('right')}
-                      disabled={!showRightArrow}
-                      className="rounded-full w-10 h-10 p-0"
-                      aria-label={t('products.scrollRight')}
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </Button>
-                  </div>
-                )}
+                <h2 className="text-2xl font-bold" ><span aria-hidden="true">🎁</span> <span style={getHeadingStyle(visualSettings)}>{t('products.specialCombos')}</span></h2>
               </div>
             </motion.div>
 
-            <style>{`
-              .combos-carousel::-webkit-scrollbar {
-                display: none;
-              }
-            `}</style>
-            <div
-              ref={combosScrollRef}
-              className="combos-carousel flex gap-6 mb-12 overflow-x-auto pb-4"
-              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-            >
-              {filteredCombos.map((combo, index) => {
+            <div id="combos-zone" className={`grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 ${combosCollapsible ? 'mb-6' : 'mb-12'}`}>
+              {visibleCombos.map((combo, index) => {
                 // Check if combo is inactive (for non-admin users, show as disabled)
                 const isComboInactive = !isAdmin && combo.is_active === false;
 
@@ -451,11 +392,10 @@ const ProductsPage = ({ onNavigate }) => {
                 return (
                   <div
                     key={`combo-${combo.id}`}
-                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-purple-200 cursor-pointer flex-shrink-0 ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
-                    style={{ width: '300px', ...staggerStyle(index) }}
-                    onClick={() => onNavigate('product-detail', { itemId: combo.id, itemType: 'combo' })}
+                    className={`glass-effect rounded-2xl overflow-hidden group border-2 border-brand-border relative ${isComboInactive ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
+                    style={staggerStyle(index)}
                   >
-                    <div className="aspect-square bg-gradient-to-br from-purple-100 to-pink-100 relative">
+                    <div className="aspect-square bg-brand-soft relative">
                       {combo.image ? (
                         <img
                           src={combo.image}
@@ -464,7 +404,7 @@ const ProductsPage = ({ onNavigate }) => {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <Package className="w-20 h-20 text-purple-300" />
+                          <Package className="w-20 h-20 text-brand-muted" aria-hidden="true" />
                         </div>
                       )}
 
@@ -477,23 +417,27 @@ const ProductsPage = ({ onNavigate }) => {
 
                       {/* Savings Badge - Top Left (only if active) */}
                       {!isComboInactive && savingsData.savings > 0 && (
-                        <div className="absolute top-2 left-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg animate-pulse">
+                        <div className="absolute top-2 left-2 bg-green-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg motion-safe:animate-pulse">
                           <div className="flex flex-col items-center leading-tight">
-                            <span className="text-[10px] opacity-90">{t('products.saveBadge')}</span>
+                            <span className="text-xs">{t('products.saveBadge')}</span>
                             <span className="text-sm">{currencySymbol}{savingsData.savings}</span>
-                            <span className="text-[10px] bg-white bg-opacity-20 px-2 rounded-full mt-0.5">-{savingsData.percent}%</span>
+                            <span className="text-xs mt-0.5">-{savingsData.percent}%</span>
                           </div>
                         </div>
                       )}
 
                       {/* Combo Badge - Top Right */}
-                      <div className="absolute top-2 right-2 bg-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full">
-                        COMBO
+                      <div className="absolute top-2 right-2 bg-brand text-brand-foreground ring-1 ring-white pointer-events-none text-xs font-bold px-3 py-1 rounded-full">
+                        {t('products.comboBadge')}
                       </div>
                     </div>
 
                   <div className="p-4">
-                    <h3 className="font-bold text-lg mb-2">{combo.name}</h3>
+                    <h3 className="font-bold text-lg mb-2">
+                      <button type="button" className={CARD_LINK_CLASS} onClick={() => onNavigate('product-detail', { itemId: combo.id, itemType: 'combo' })}>
+                        {combo.name}
+                      </button>
+                    </h3>
                     <p className="text-sm text-gray-600 mb-3">
                       {combo.products?.length || 0} {t('vendor.combos.includedProducts')}
                     </p>
@@ -514,7 +458,7 @@ const ProductsPage = ({ onNavigate }) => {
                         {comboUnpriced ? (
                           <p className="text-lg font-semibold text-gray-500">{t('products.priceUnavailable')}</p>
                         ) : (
-                          <p className="text-2xl font-bold text-purple-600">
+                          <p className="text-2xl font-bold text-brand-ink">
                             {currencySymbol}{comboDisplayPrice} <span className="text-sm text-gray-600">{currencyCode}</span>
                           </p>
                         )}
@@ -533,7 +477,7 @@ const ProductsPage = ({ onNavigate }) => {
                           if (!isComboInactive && !comboUnpriced) handleAddToCart({ ...combo, type: 'combo' });
                         }}
                         disabled={isComboInactive || comboUnpriced}
-                        className="w-full"
+                        className="w-full relative z-10"
                         style={isComboInactive || comboUnpriced ? {
                           background: '#9ca3af',
                           color: '#ffffff',
@@ -561,6 +505,21 @@ const ProductsPage = ({ onNavigate }) => {
                 );
               })}
             </div>
+            {combosCollapsible && (
+              <div className="mb-12 text-center">
+                <Button
+                  variant="brand-inverse"
+                  onClick={() => setShowAllCombos((open) => !open)}
+                  aria-expanded={showAllCombos}
+                  aria-controls="combos-zone"
+                  className="min-h-[44px] px-6"
+                >
+                  {showAllCombos
+                    ? t('products.showFewerCombos')
+                    : t('products.viewAllCombos', { count: filteredCombos.length })}
+                </Button>
+              </div>
+            )}
           </>
         )}
 
@@ -571,7 +530,7 @@ const ProductsPage = ({ onNavigate }) => {
             animate={{ opacity: 1, y: 0 }}
             className="mb-4"
           >
-            <h2 className="text-2xl font-bold mb-4">📦 <span  style={getHeadingStyle(visualSettings)}>Productos</span></h2>
+            <h2 className="text-2xl font-bold mb-4"><span aria-hidden="true">📦</span> <span style={getHeadingStyle(visualSettings)}>{t('products.productsHeading')}</span></h2>
           </motion.div>
         )}
 
@@ -584,9 +543,8 @@ const ProductsPage = ({ onNavigate }) => {
             return (
             <div
               key={product.id}
-              className={`glass-effect rounded-2xl overflow-hidden group cursor-pointer ${isOutOfStock ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
+              className={`glass-effect rounded-2xl overflow-hidden group relative ${isOutOfStock ? 'opacity-60' : 'hover-lift'} ${staggerClass(index)}`}
               style={staggerStyle(index)}
-              onClick={() => onNavigate('product-detail', { itemId: product.id, itemType: 'product' })}
             >
               <div className="aspect-square bg-gradient-to-br from-gray-100 to-gray-200 relative group">
                 {imagePreview && editingProduct === product.id ? (
@@ -678,10 +636,12 @@ const ProductsPage = ({ onNavigate }) => {
 
               <div className="p-6">
                 <h3 className="text-lg font-semibold mb-2">
-                  {language === 'es'
-                    ? (product.name_es || product.name)
-                    : (product.name_en || product.name_es || product.name)
-                  }
+                  <button type="button" className={CARD_LINK_CLASS} onClick={() => onNavigate('product-detail', { itemId: product.id, itemType: 'product' })}>
+                    {language === 'es'
+                      ? (product.name_es || product.name)
+                      : (product.name_en || product.name_es || product.name)
+                    }
+                  </button>
                 </h3>
                 {product.category && (
                   <p className="text-sm text-gray-500 mb-2">
@@ -723,7 +683,7 @@ const ProductsPage = ({ onNavigate }) => {
                       if (!isOutOfStock && !productUnpriced) handleAddToCart(product);
                     }}
                     disabled={isOutOfStock || productUnpriced}
-                    className="w-full"
+                    className="w-full relative z-10"
                     style={isOutOfStock || productUnpriced ? {
                       background: '#9ca3af',
                       color: '#ffffff',
