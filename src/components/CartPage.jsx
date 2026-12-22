@@ -25,7 +25,9 @@ import { pickAvailableZelleAccount, registerZelleTransaction, ZELLE_TRANSACTION_
 import { FILE_SIZE_LIMITS, ALLOWED_IMAGE_TYPES } from '@/lib/constants';
 import { supabase } from '@/lib/supabase';
 import { calculateOrderTotal } from '@/lib/priceCalculationService';
-import { getCartItemUnitPrice, buildCartLines, buildCartLinesLive, withStoredComboPrice } from '@/lib/cartPricing';
+import { getCartItemUnitPrice, buildCartLines, buildCartLinesLive, withStoredComboPrice, refreshCartFromCatalog } from '@/lib/cartPricing';
+import { useCartAvailability } from '@/hooks/useCartAvailability';
+import { AVAILABILITY } from '@/lib/cartAvailability';
 import { roundMoney } from '@/lib/moneyPure';
 import { validateAndGetOffer, recordOfferUsage } from '@/lib/orderDiscountService';
 import { buildDiscountBreakdown } from '@/lib/discountDisplayService';
@@ -58,7 +60,7 @@ const BASE_CURRENCY_SYMBOL = '$';
 
 const CartPage = ({ onNavigate }) => {
   const { t, language } = useLanguage();
-  const { cart, updateCartQuantity, removeFromCart, clearCart, combos, zelleAccounts, visualSettings, businessInfo, notificationSettings, refreshStock } = useBusiness();
+  const { cart, updateCartQuantity, removeFromCart, clearCart, replaceCart, combos, zelleAccounts, visualSettings, businessInfo, notificationSettings, refreshStock } = useBusiness();
   const { isAuthenticated, user } = useAuth();
   const { ensureAccepted } = useLegalAcceptance();
   const { selectedCurrency, setSelectedCurrency, currencies, currencyCode, currencySymbol, convertAmount, loading: currenciesLoading } = useCurrency();
@@ -141,6 +143,42 @@ const CartPage = ({ onNavigate }) => {
   const currencyUnavailable = !currenciesLoading && !baseCurrencyId;
   const pricingPending = Boolean(currenciesLoading) || !baseCurrencyId;
   const showInvalidItems = cartLines.hasInvalidLines && !pricingPending;
+
+  // Cart vs LIVE catalog: items that stopped being sold, stock that dropped, prices that moved.
+  // Fails open (no verdict) when the catalog cannot be read: the server still refuses what cannot be sold.
+  const availability = useCartAvailability(cart);
+  const availabilityResult = availability.result;
+  const availabilityBlocking = Boolean(availabilityResult?.blocking);
+  const [priceNotice, setPriceNotice] = useState(null);
+  const syncedSnapshotRef = useRef(null);
+
+  // Swap the cart lines whose catalog price moved; returns the names of the changed lines.
+  const applyCatalogPrices = useCallback((snapshot) => {
+    if (!snapshot) return [];
+    const { cart: nextCart, changedIds } = refreshCartFromCatalog(
+      cart,
+      { products: snapshot.products, combos: snapshot.combos },
+      getItemPrice
+    );
+    if (changedIds.length === 0) return [];
+    replaceCart(nextCart);
+    return cart
+      .filter((item) => changedIds.includes(item.id))
+      .map((item) => (language === 'es' ? (item.name_es || item.name) : (item.name_en || item.name_es || item.name)));
+  }, [cart, getItemPrice, replaceCart, language]);
+
+  useEffect(() => {
+    const snapshot = availability.snapshot;
+    // Wait for the currencies: without them nothing can be priced, so a price move cannot be judged yet.
+    if (!snapshot || pricingPending || syncedSnapshotRef.current === snapshot) return;
+    syncedSnapshotRef.current = snapshot;
+    const names = applyCatalogPrices(snapshot);
+    if (names.length > 0) setPriceNotice(names);
+  }, [availability.snapshot, pricingPending, applyCatalogPrices]);
+
+  const removeUnavailableItems = () => {
+    (availabilityResult?.unavailableIds || []).forEach((id) => removeFromCart(id));
+  };
 
   // Calculate discount amount and final total (category + offers)
   const orderTotals = useMemo(() => calculateOrderTotal({
@@ -781,6 +819,28 @@ const CartPage = ({ onNavigate }) => {
         toast({
           title: t('common.error'),
           description: t('paymentMethods.checkout.rejected'),
+          variant: 'destructive'
+        });
+        return;
+      }
+
+      // Last look at the live catalog before anything is created: an item deactivated, out of stock or repriced
+      // since the cart was built stops the order here. A failed read (null) goes on: the server still refuses it.
+      const freshCatalog = await availability.recheck();
+      if (freshCatalog?.result.blocking) {
+        toast({
+          title: t('common.error'),
+          description: t('cart.availability.recheckBlocked'),
+          variant: 'destructive'
+        });
+        return;
+      }
+      const repricedNames = applyCatalogPrices(freshCatalog?.snapshot);
+      if (repricedNames.length > 0) {
+        setPriceNotice(repricedNames);
+        toast({
+          title: t('common.error'),
+          description: t('cart.availability.pricesChangedAbort'),
           variant: 'destructive'
         });
         return;
@@ -1570,6 +1630,26 @@ const CartPage = ({ onNavigate }) => {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 min-w-0 space-y-4">
+              {availabilityBlocking && (
+                <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm font-medium text-red-800">{t('cart.availability.blocked')}</p>
+                  {availabilityResult.unavailableIds.length > 0 && (
+                    <Button type="button" variant="outline" className="min-h-[44px] shrink-0" onClick={removeUnavailableItems}>
+                      {t('cart.availability.removeUnavailable')}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {priceNotice && (
+                <div role="status" className="flex items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+                  <p className="text-sm font-medium text-amber-900">
+                    {t('cart.availability.priceChanged', { names: priceNotice.join(', ') })}
+                  </p>
+                  <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => setPriceNotice(null)} aria-label={t('cart.availability.dismiss')}>
+                    <X className="h-5 w-5" aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
               {cart.map((item, index) => {
                 const itemPrice = cartLines.lines[index].unitPrice;
                 const itemTotal = cartLines.lines[index].totalPrice;
@@ -1578,6 +1658,7 @@ const CartPage = ({ onNavigate }) => {
                   : (item.name_en || item.name || 'Product');
                 const displayImage = item.image_url || item.image;
                 const isCombo = !!item.products;
+                const lineAvailability = availabilityResult?.lines.get(item.id);
 
                 // Calculate converted prices for display
                 const exchangeRate = showingBaseAmounts || currencyCode === BASE_CURRENCY_CODE ? 1 : (convertedSubtotal !== null && subtotal > 0 ? convertedSubtotal / subtotal : 1);
@@ -1621,6 +1702,23 @@ const CartPage = ({ onNavigate }) => {
                           <p className="text-base font-bold text-gray-900">
                             {language === 'es' ? 'Subtotal: ' : 'Subtotal: '}{displayCurrencySymbol}{convertedItemTotal.toFixed(2)} {displayCurrencyCode}
                           </p>
+                          {lineAvailability?.status === AVAILABILITY.UNAVAILABLE && (
+                            <p className="mt-2 text-sm font-semibold text-red-700">{t('cart.availability.unavailable')}</p>
+                          )}
+                          {lineAvailability?.status === AVAILABILITY.INSUFFICIENT && (
+                            <div className="mt-2 flex flex-wrap items-center gap-3">
+                              <p className="text-sm font-semibold text-red-700">
+                                {lineAvailability.available > 0
+                                  ? t('cart.availability.insufficient', { available: lineAvailability.available })
+                                  : t('cart.availability.outOfStock')}
+                              </p>
+                              {lineAvailability.available > 0 && (
+                                <Button type="button" variant="outline" size="sm" className="min-h-[44px]" onClick={() => updateCartQuantity(item.id, lineAvailability.available)}>
+                                  {t('cart.availability.adjust')}
+                                </Button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1762,7 +1860,11 @@ const CartPage = ({ onNavigate }) => {
                   <p role="alert" className="text-sm text-red-600 font-medium">{t('cart.invalidItems')}</p>
                 )}
 
-                <Button onClick={handleCheckout} className="w-full" size="lg" style={getPrimaryButtonStyle(visualSettings)} disabled={zelleOrdersBlocked || cartLines.hasInvalidLines || pricingPending || showingBaseAmounts}>
+                {availabilityBlocking && (
+                  <p id="cart-availability-blocked" className="text-sm text-red-700 font-medium">{t('cart.availability.checkoutBlocked')}</p>
+                )}
+
+                <Button onClick={handleCheckout} className="w-full" size="lg" style={getPrimaryButtonStyle(visualSettings)} disabled={zelleOrdersBlocked || cartLines.hasInvalidLines || pricingPending || showingBaseAmounts || availabilityBlocking} aria-describedby={availabilityBlocking ? 'cart-availability-blocked' : undefined}>
                   {t('cart.checkout')}
                 </Button>
                 <Button onClick={handleClearCart} variant="outline" className="w-full">

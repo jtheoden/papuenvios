@@ -854,3 +854,11 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - Not verified: real screen reader/devices; page header/tab strip overflows at 320px (pre-existing); ~15 unrelated unit tests time out under full-suite load but pass in isolation (3 still red in isolation, not triaged, files untouched).
 - Pending: client deploy (merge), help chatbot update, history actor `system`.
 
+
+### 2026-12-22 — Cart/catalog availability sync (branch `fix/cart-availability-sync`)
+- Incident: orders ORD-20261222-100121/100122 reserved "Huevos" (`products.is_active=false` since 12-21). Root cause: `_order_stock_needs` only checked existence, never `is_active` (product, combo, combo components); the cart (localStorage) was never reconciled with the catalog.
+- Layer 1 (server): migration `20261222120000_reserve_refuses_inactive_items.sql` + rollback. Orders reserved before deactivation still consume/release. Verified on the local scratch DB only: 8 new tests + 8 stock suites (259 tests) green. **NOT applied to production.**
+- Layer 2 (client): `cartAvailability.js` (pure), `cartAvailabilityService.js` (fresh read), `useCartAvailability`, `CartContext.replaceCart`, `CartPage` (role="alert" banner, per-line message, adjust/remove actions, price-change notice, checkout blocked, final recheck before order creation; fails open on read errors). ES/EN keys `cart.availability.*`.
+- Verification: 37 new unit tests; full suite 5906 pass, 1 fail (`selfHostedFonts`, pre-existing: `@fontsource/inter` missing locally). Browser (Playwright, mocked Supabase): banner, line messages, adjust, remove-unavailable, checkout blocked; no horizontal scroll at 320px (305) and 1280px.
+- Not verified: price-change notice in a real browser (mock currencies failed), `:focus-visible` ring, reduced motion/forced colors, real screen reader/devices.
+- Pending (needs user): apply migration to production, commit/push, ops decisions on orders 100121/100122 and 14 active combos with an inactive component; help chatbot update.
