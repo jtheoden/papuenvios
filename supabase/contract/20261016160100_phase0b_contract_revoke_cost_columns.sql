@@ -81,7 +81,9 @@ GRANT SELECT (
   is_active,
   is_featured,
   created_at,
-  updated_at
+  updated_at,
+  auto_deactivated_by_product_id,
+  auto_deactivated_at
 ) ON public.combo_products TO anon, authenticated;
 
 -- product_categories: hidden = profit_margin

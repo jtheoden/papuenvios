@@ -75,8 +75,29 @@ describeDb('get_combo_unavailable_components (local Postgres)', () => {
   it('does not reveal anything about a combo that is itself off sale', async () => {
     const off = await named('Huevos', 'Eggs');
     const comboId = await seedCombo(admin, tracker, [{ productId: off, quantity: 1 }]);
-    await admin.query('UPDATE public.products SET is_active = false WHERE id = $1', [off]);
+    // switched off by hand FIRST: the product going off afterwards must not mark it as a system switch-off
     await admin.query('UPDATE public.combo_products SET is_active = false WHERE id = $1', [comboId]);
+    await admin.query('UPDATE public.products SET is_active = false WHERE id = $1', [off]);
+
+    expect((await call(await anon(), [comboId])).rows).toEqual([]);
+  });
+
+  it('keeps naming the components of a combo the SYSTEM switched off because of them', async () => {
+    const ok = await named('Arroz', 'Rice');
+    const off = await named('Huevos', 'Eggs');
+    const comboId = await seedCombo(admin, tracker, [{ productId: ok, quantity: 1 }, { productId: off, quantity: 2 }]);
+    await admin.query('UPDATE public.products SET is_active = false WHERE id = $1', [off]); // trigger switches the combo off
+
+    expect((await admin.query('SELECT is_active FROM public.combo_products WHERE id = $1', [comboId])).rows[0].is_active).toBe(false);
+    expect((await call(await anon(), [comboId])).rows).toEqual([{ combo_id: comboId, product_id: off, name_es: 'Huevos', name_en: 'Eggs' }]);
+  });
+
+  it('stops naming them once the admin switched the combo back on and the component is available again', async () => {
+    const off = await named('Huevos', 'Eggs');
+    const comboId = await seedCombo(admin, tracker, [{ productId: off, quantity: 1 }]);
+    await admin.query('UPDATE public.products SET is_active = false WHERE id = $1', [off]);
+    await admin.query('UPDATE public.products SET is_active = true WHERE id = $1', [off]);
+    await admin.query('UPDATE public.combo_products SET is_active = true WHERE id = $1', [comboId]);
 
     expect((await call(await anon(), [comboId])).rows).toEqual([]);
   });
