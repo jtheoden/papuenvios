@@ -917,3 +917,8 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - The help stays reachable with the launcher hidden: F1, a new admin-only entry in the user menu (works on mobile, dispatches `OPEN_HELP_EVENT`), and financial risk warnings still auto-open it (the red indicator was on the launcher, but the dialog itself opens on its own).
 - Help content: new section "Esta ayuda" explaining the option. No database change. MINOR bump (0.4.0 -> 0.5.0).
 - Known limit: the preference is per browser, not synced across devices (deliberate: no DB change). 
+
+### 2026-12-22 — Fix: panel "Combos listos" desactualizado al reactivar un producto (branch `fix/combos-ready-panel-stale`, version 0.5.1)
+- Found by running the full flow on the local e2e stack with a local admin (`scripts/local-combo-demo-seed.sql`): the dialog offered 3 ready combos but the panel in the Combos tab kept showing 1 until a page reload.
+- Cause: `CombosReadyPanel` re-checked only when `combos` changed; activating a product changes `products`, which is what makes combos ready. Fix: `VendorCombosTab` passes `products` as `productsKey` and the panel re-checks on it too. Regression test added. No database change. PATCH bump (0.5.0 -> 0.5.1).
+- Local demo: seed + steps documented in the seed file header (run after `scripts/e2e-seed.sql` on the disposable stack, never on a hosted project).

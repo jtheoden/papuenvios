@@ -9,9 +9,10 @@ import { listComboReactivationCandidates, reactivateCombos } from '@/lib/comboSe
  * Admin-only panel at the top of the combos list: the combos the system switched off whose components are ALL
  * available again, each with a one-click "Activate" and an "Activate all". Unlike the dialog it stays visible while
  * there is something ready. The server revalidates availability on activation, so a stale row is refused, not wrongly
- * activated. Re-checks when `refreshKey` changes (the catalog was refreshed); a failed check just hides the panel.
+ * activated. Re-checks when `refreshKey` (combos) or `productsKey` (products) change: activating a product changes only the latter, and
+ * that is exactly what makes combos ready; a failed check just hides the panel.
  */
-const CombosReadyPanel = ({ refreshKey, onReactivated }) => {
+const CombosReadyPanel = ({ refreshKey, productsKey, onReactivated }) => {
   const { t, language } = useLanguage();
   const { isAdmin } = useAuth();
   const [candidates, setCandidates] = useState([]);
@@ -31,7 +32,7 @@ const CombosReadyPanel = ({ refreshKey, onReactivated }) => {
     let cancelled = false;
     load().then((rows) => { if (!cancelled) setCandidates(rows); });
     return () => { cancelled = true; };
-  }, [isAdmin, refreshKey, load]);
+  }, [isAdmin, refreshKey, productsKey, load]);
 
   const name = (row, field) => (language === 'en' ? row[`${field}_en`] || row[`${field}_es`] : row[`${field}_es`]);
 

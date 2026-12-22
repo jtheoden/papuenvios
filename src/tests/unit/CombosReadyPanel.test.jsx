@@ -138,6 +138,15 @@ describe('CombosReadyPanel', () => {
     await waitFor(() => expect(service.listComboReactivationCandidates).toHaveBeenCalledTimes(2));
   });
 
+  it('checks again when only the products change (activating a product is what makes combos ready)', async () => {
+    const { rerender } = render(<CombosReadyPanel refreshKey={1} productsKey={['a']} />);
+    await waitFor(() => expect(service.listComboReactivationCandidates).toHaveBeenCalledTimes(1));
+    service.listComboReactivationCandidates.mockResolvedValue([candidate('x', 'Combo X', 'Huevos')]);
+    rerender(<CombosReadyPanel refreshKey={1} productsKey={['a', 'b']} />);
+    expect(await screen.findByText('Combo X')).toBeInTheDocument();
+    expect(service.listComboReactivationCandidates).toHaveBeenCalledTimes(2);
+  });
+
   it('stays hidden (never breaks the tab) when the check fails', async () => {
     service.listComboReactivationCandidates.mockRejectedValue(new Error('down'));
     const { container } = render(<CombosReadyPanel refreshKey={1} />);
