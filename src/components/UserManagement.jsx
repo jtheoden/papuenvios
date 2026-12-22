@@ -18,6 +18,8 @@ import { getCategoryRules, getCategoryDiscounts, recalculateAllCategories, updat
 import { ICON_MAP } from '@/components/CategoryBadge';
 import SlideToConfirm from '@/components/ui/SlideToConfirm';
 import UserStatusAction from '@/components/admin/UserStatusAction';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 const UserManagement = () => {
   const { t } = useLanguage();
@@ -29,6 +31,8 @@ const UserManagement = () => {
   const [activeTab, setActiveTab] = useState('users');
   const [categoryRules, setCategoryRules] = useState([]);
   const [categoryDiscounts, setCategoryDiscounts] = useState([]);
+  const rulesPagination = usePagination(categoryRules, 10);
+  const discountsPagination = usePagination(categoryDiscounts, 10);
   const [recalculatingAll, setRecalculatingAll] = useState(false);
   const [showRecalculateSlider, setShowRecalculateSlider] = useState(false);
   const [lastRecalculateTime, setLastRecalculateTime] = useState(null);
@@ -1042,7 +1046,7 @@ const UserManagement = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {categoryRules.map((rule) => {
+                  {rulesPagination.pageItems.map((rule) => {
                     const isEditing = editingRuleId === rule.id;
                     return (
                       <tr key={rule.id} className={`hover:bg-gray-50 ${!rule.enabled ? 'opacity-50' : ''}`}>
@@ -1191,6 +1195,7 @@ const UserManagement = () => {
                   })}
                 </tbody>
               </table>
+              <PaginationBar pagination={rulesPagination} label={t('users.categories.rulesTitle')} />
             </div>
           ) : (
             <p className="text-gray-500 text-center py-8">{t('users.categories.noRules')}</p>
@@ -1235,7 +1240,7 @@ const UserManagement = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {categoryDiscounts.map((discount) => {
+                  {discountsPagination.pageItems.map((discount) => {
                     const isEditing = editingDiscountId === discount.id;
 
                     return (
@@ -1347,6 +1352,7 @@ const UserManagement = () => {
                   })}
                 </tbody>
               </table>
+              <PaginationBar pagination={discountsPagination} label={t('users.categories.discountsTitle')} />
             </div>
           ) : (
             <p className="text-gray-500 text-center py-8">{t('users.categories.noDiscounts')}</p>

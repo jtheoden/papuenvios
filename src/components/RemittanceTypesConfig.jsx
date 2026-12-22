@@ -16,6 +16,8 @@ import { calcCommissionFromRates, effectiveDeliveryRate, simulateRemittance } fr
 import { getCurrenciesWithRates } from '@/lib/currencyService';
 import { toast } from '@/components/ui/use-toast';
 import { getHeadingStyle, getPrimaryButtonStyle } from '@/lib/styleUtils';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 const RemittanceTypesConfig = () => {
   const { t, language } = useLanguage();
@@ -415,6 +417,8 @@ const RemittanceTypesConfig = () => {
       });
     }
   };
+
+  const typesPagination = usePagination(types, 10);
 
   if (loading) {
     return (
@@ -888,7 +892,7 @@ const RemittanceTypesConfig = () => {
         </div>
       ) : (
         <div className="grid gap-4">
-          {types.map((type) => (
+          {typesPagination.pageItems.map((type) => (
             <motion.div
               key={type.id}
               initial={{ opacity: 0, y: 20 }}
@@ -989,6 +993,7 @@ const RemittanceTypesConfig = () => {
               </div>
             </motion.div>
           ))}
+          <PaginationBar pagination={typesPagination} label={t('remittances.admin.title')} />
         </div>
       )}
     </div>

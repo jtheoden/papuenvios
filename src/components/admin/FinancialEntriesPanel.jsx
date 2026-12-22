@@ -3,6 +3,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from '@/components/ui/use-toast';
 import { addFinancialEntry, voidFinancialEntry } from '@/lib/financialEntriesService';
 import { validateFinancialEntry, ENTRY_KINDS, businessToday } from '@/lib/financialEntryRules';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 const KEY = 'financialEntries';
 const todayIso = () => businessToday();
@@ -22,6 +24,7 @@ const FinancialEntriesPanel = ({ entries, onChanged }) => {
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }));
   const valid = Object.keys(validateFinancialEntry(form, todayIso())).length === 0;
 
+  const pagination = usePagination(entries, 10);
   const voidedIds = new Set(entries.filter((entry) => entry.voids_entry_id).map((entry) => entry.voids_entry_id));
   const canVoid = (entry) => !entry.voids_entry_id && !voidedIds.has(entry.id);
 
@@ -141,7 +144,7 @@ const FinancialEntriesPanel = ({ entries, onChanged }) => {
               </tr>
             </thead>
             <tbody>
-              {entries.map((entry) => (
+              {pagination.pageItems.map((entry) => (
                 <tr key={entry.id} className="border-t border-gray-200">
                   <td className="py-1.5 pr-3 whitespace-nowrap">{entry.entry_date}</td>
                   <td className="py-1.5 pr-3">{t(`${KEY}.kinds.${entry.kind}`)}</td>
@@ -165,6 +168,7 @@ const FinancialEntriesPanel = ({ entries, onChanged }) => {
               ))}
             </tbody>
           </table>
+          <PaginationBar pagination={pagination} label={t(`${KEY}.title`)} />
         </div>
       )}
     </section>

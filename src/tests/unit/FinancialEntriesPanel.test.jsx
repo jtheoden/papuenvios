@@ -84,3 +84,25 @@ describe('FinancialEntriesPanel', () => {
     await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
   });
 });
+
+describe('FinancialEntriesPanel pagination', () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({
+    id: `m${i + 1}`, kind: 'expense', amount: '1.00', entry_date: '2026-11-10', category: 'hosting', reason: `Motivo ${i + 1}`, voids_entry_id: null
+  }));
+
+  it('shows 10 entries per page and moves between pages', () => {
+    render(<FinancialEntriesPanel entries={many} onChanged={vi.fn()} />);
+    expect(screen.getAllByRole('row')).toHaveLength(11); // header + 10
+    expect(screen.getByText('Motivo 1')).toBeInTheDocument();
+    expect(screen.queryByText('Motivo 11')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.pagination.next' }));
+    expect(screen.getByText('Motivo 11')).toBeInTheDocument();
+    expect(screen.queryByText('Motivo 1')).toBeNull();
+  });
+
+  it('shows no pagination bar when the entries fit on one page', () => {
+    render(<FinancialEntriesPanel entries={entries} onChanged={vi.fn()} />);
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+});
