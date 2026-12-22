@@ -13,6 +13,7 @@ import VendorCategoriesTab from './vendor/VendorCategoriesTab';
 import VendorCombosTab from './vendor/VendorCombosTab';
 import VendorManagementTab from './vendor/VendorManagementTab';
 import VendorInventoryTab from './vendor/VendorInventoryTab';
+import ComboReactivationPrompt from './vendor/ComboReactivationPrompt';
 import { loadAdminCatalog } from '@/lib/adminCatalogLoader';
 import CatalogLoadError from './CatalogLoadError';
 import { useUrlTab } from '@/hooks/useUrlTab';
@@ -96,6 +97,9 @@ const VendorPage = () => {
       </motion.div>
 
       <CatalogLoadError error={adminCatalogError} />
+
+      {/* Offers to reactivate combos the system switched off once all their products are available again */}
+      <ComboReactivationPrompt refreshKey={products} onReactivated={refreshCombos} />
 
       <TabsResponsive
         tabs={[

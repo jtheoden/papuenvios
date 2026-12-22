@@ -28,6 +28,7 @@ const mutations = [
   ['updateCategory', productService, ['c1', { name_es: 'x', name_en: 'x' }]],
   ['deleteCategory', productService, ['c1']],
   ['createCombo', comboService, [{}]],
+  ['reactivateCombos', comboService, [['x']]],
   ['updateCombo', comboService, ['c1', {}]],
   ['setComboActiveState', comboService, ['c1', true]],
   ['deleteCombo', comboService, ['c1']],

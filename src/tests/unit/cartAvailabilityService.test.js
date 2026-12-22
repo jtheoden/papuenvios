@@ -116,6 +116,25 @@ describe('fetchCartSnapshot', () => {
       expect(snapshot.names.get('p2')).toEqual({ name_es: 'Huevos', name_en: 'Eggs' });
     });
 
+    it('remembers which components the server reported for each combo, so a combo that is off still lists them', async () => {
+      state.tables = {
+        combo_products: { data: [], error: null },
+        products: { data: [], error: null },
+        inventory: { data: [], error: null }
+      };
+      state.rpc = {
+        data: [
+          { combo_id: 'c1', product_id: 'p2', name_es: 'Huevos', name_en: 'Eggs' },
+          { combo_id: 'c1', product_id: 'p3', name_es: 'Helado', name_en: 'Ice cream' }
+        ],
+        error: null
+      };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1')]);
+
+      expect(snapshot.switchedOff.get('c1')).toEqual(['p2', 'p3']);
+    });
+
     it('does not call the server when the cart has no combos', async () => {
       state.tables = { products: { data: [{ id: 'p1', is_active: true }], error: null }, inventory: { data: [], error: null } };
       await fetchCartSnapshot([productLine('p1')]);

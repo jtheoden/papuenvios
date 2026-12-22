@@ -770,6 +770,18 @@
     }
   },
   "vendor": {
+    "comboReactivation": {
+      "title": "Combos listos para volver a la venta",
+      "description": "Estos combos se desactivaron automáticamente cuando un producto dejó de estar disponible. Ya tienen todos sus productos disponibles. Elige cuáles activar.",
+      "switchedOffBy": "Desactivado por:",
+      "activate": "Activar seleccionados",
+      "later": "Ahora no",
+      "done": "Combos activados",
+      "notActivated": "Algunos combos no se pudieron activar",
+      "notActivatedHint": "Ya no tienen todos sus productos disponibles. Revisa el inventario.",
+      "error": "No se pudieron activar los combos"
+    },
+    "combosSwitchedOff": "Se desactivaron automáticamente combos que contienen este producto:",
     "title": "Gestión de la Plataforma",
     "subtitle": "Gestiona productos, categorías, combos y más.",
     "adminDataPending": "Los datos de administración aún se están cargando. Inténtalo de nuevo en unos segundos.",

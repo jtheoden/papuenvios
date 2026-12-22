@@ -762,6 +762,18 @@
     }
   },
   "vendor": {
+    "comboReactivation": {
+      "title": "Combos ready to go back on sale",
+      "description": "These combos were switched off automatically when a product became unavailable. All their products are available again. Choose which ones to activate.",
+      "switchedOffBy": "Switched off by:",
+      "activate": "Activate selected",
+      "later": "Not now",
+      "done": "Combos activated",
+      "notActivated": "Some combos could not be activated",
+      "notActivatedHint": "They no longer have all their products available. Check the inventory.",
+      "error": "The combos could not be activated"
+    },
+    "combosSwitchedOff": "Combos containing this product were switched off automatically:",
     "title": "Platform Management",
     "subtitle": "Manage products, categories, combos and more.",
     "adminDataPending": "Admin data is still loading. Try again in a few seconds.",
