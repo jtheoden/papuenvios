@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 // ─── Mutable test state read by the mocks ───────────────────────────────────
 const state = {
@@ -306,6 +306,85 @@ describe('CartPage - availability sync with the live catalog', () => {
     render(<CartPage onNavigate={vi.fn()} />);
     expect(state.replaceCart).not.toHaveBeenCalled();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  describe('combo badge', () => {
+    it('uses the brand tokens (gold with dark text), not purple', () => {
+      state.cart = [{
+        id: 'c1', name: 'c1', name_es: 'c1', products: ['p1'], base_price: 5, profit_margin: 30, final_price: 6.5,
+        base_currency_id: USD, quantity: 1,
+      }];
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      const badge = screen.getByText('COMBO');
+      expect(badge.className).toMatch(/\bbg-brand\b/);
+      expect(badge.className).toMatch(/\btext-brand-foreground\b/);
+      expect(badge.className).not.toMatch(/purple/);
+    });
+  });
+
+  describe('component detail of a combo line', () => {
+    const comboLine = (id) => ({
+      id, name: id, name_es: id, products: ['p1'], base_price: 5, profit_margin: 30, final_price: 6.5,
+      base_currency_id: USD, quantity: 1,
+    });
+    const resultWith = (lines) => ({
+      unavailableIds: [...lines].filter(([, l]) => l.status === 'unavailable').map(([id]) => id),
+      insufficientIds: [...lines].filter(([, l]) => l.status === 'insufficient').map(([id]) => id),
+      blocking: true,
+      lines: new Map(lines),
+    });
+
+    it('lists, in red, each component of the combo that is no longer available', () => {
+      state.cart = [comboLine('c1')];
+      state.availability = ready(resultWith([['c1', {
+        status: 'unavailable',
+        components: [
+          { id: 'p2', status: 'inactive', name_es: 'Huevos', name_en: 'Eggs' },
+          { id: 'p3', status: 'missing', name_es: 'Aceite', name_en: 'Oil' },
+        ],
+      }]]));
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      const list = screen.getByRole('list', { name: 'cart.availability.components.title' });
+      const items = within(list).getAllByRole('listitem');
+      expect(items.map((li) => li.textContent)).toEqual([
+        'Huevos cart.availability.components.inactive',
+        'Aceite cart.availability.components.inactive',
+      ]);
+      expect(list.className).toMatch(/text-red-/);
+    });
+
+    it('shows the units left and needed for a component that runs short', () => {
+      state.cart = [comboLine('c1')];
+      state.availability = ready(resultWith([['c1', {
+        status: 'insufficient',
+        available: 1,
+        components: [{ id: 'p1', status: 'insufficient', available: 2, needed: 6, name_es: 'Arroz', name_en: 'Rice' }],
+      }]]));
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      const list = screen.getByRole('list', { name: 'cart.availability.components.title' });
+      expect(within(list).getByText('Arroz')).toBeInTheDocument();
+      expect(within(list).getByText('cart.availability.components.insufficient')).toBeInTheDocument();
+    });
+
+    it('shows a neutral label when the name of a component is not known', () => {
+      state.cart = [comboLine('c1')];
+      state.availability = ready(resultWith([['c1', { status: 'unavailable', components: [{ id: 'p2', status: 'missing' }] }]]));
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      expect(screen.getByText('cart.availability.components.unknownName')).toBeInTheDocument();
+    });
+
+    it('shows no list when the whole combo is off sale (only the usual message)', () => {
+      state.cart = [comboLine('c1')];
+      state.availability = ready(resultWith([['c1', { status: 'unavailable' }]]));
+      render(<CartPage onNavigate={vi.fn()} />);
+
+      expect(screen.getByText('cart.availability.unavailable')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'cart.availability.components.title' })).toBeNull();
+    });
   });
 
   describe('right before the order is created', () => {

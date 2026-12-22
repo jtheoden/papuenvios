@@ -4,6 +4,7 @@
  * Pure module, no I/O. The snapshot is built by cartAvailabilityService.fetchCartSnapshot:
  *   products: Map<id, { id, is_active, ... }>      combos: Map<id, { id, is_active, items: [{ product_id, quantity }] }>
  *   stock:    Map<productId, number>                available units (active batches that have not expired)
+ *   names:    Map<productId, { name_es, name_en }>  optional; labels for the component detail of a combo line
  *
  * A line missing from the snapshot is unavailable: the public catalog hides inactive rows (RLS) and deleted
  * rows do not exist, so "not returned" means "cannot be bought". The server refuses the same cases
@@ -22,20 +23,44 @@ const isComboLine = (item) => item?.type === 'combo' || Boolean(item?.products);
 
 const stockOf = (snapshot, productId) => Number(snapshot.stock?.get(productId)) || 0;
 
-/** Units of each product one unit of the line needs, or null when the line cannot be bought at all. */
+const withName = (component, snapshot) => {
+  const name = snapshot.names?.get(component.id);
+  return name ? { ...component, name_es: name.name_es, name_en: name.name_en } : component;
+};
+
+/**
+ * What one unit of the line needs.
+ * - { demand }: units of each product, when the line can be bought.
+ * - { components }: the components that block a combo (inactive or missing); [] for a plain product or a combo that is itself off sale.
+ */
 const unitDemand = (item, snapshot) => {
   if (!isComboLine(item)) {
-    return onSale(snapshot.products?.get(item.id)) ? new Map([[item.id, 1]]) : null;
+    return onSale(snapshot.products?.get(item.id)) ? { demand: new Map([[item.id, 1]]) } : { components: [] };
   }
   const comboRow = snapshot.combos?.get(item.id);
-  if (!onSale(comboRow)) return null;
+  if (!onSale(comboRow)) return { components: [] };
 
   const demand = new Map();
+  const blocked = new Map();
   for (const component of comboRow.items || []) {
-    if (!onSale(snapshot.products?.get(component.product_id))) return null;
+    const row = snapshot.products?.get(component.product_id);
+    if (!onSale(row)) {
+      blocked.set(component.product_id, withName({ id: component.product_id, status: row ? 'inactive' : 'missing' }, snapshot));
+    }
     demand.set(component.product_id, (demand.get(component.product_id) || 0) + Number(component.quantity || 1));
   }
-  return demand;
+  return blocked.size > 0 ? { components: [...blocked.values()] } : { demand };
+};
+
+/** Components of a combo line that run short, with the units left and the units the whole cart needs. */
+const shortComponents = (demand, totalDemand, snapshot) => {
+  const short = [];
+  demand.forEach((_, productId) => {
+    const available = stockOf(snapshot, productId);
+    const needed = totalDemand.get(productId);
+    if (needed > available) short.push(withName({ id: productId, status: 'insufficient', available, needed }, snapshot));
+  });
+  return short;
 };
 
 /**
@@ -52,9 +77,11 @@ export const evaluateCartAvailability = (cart, snapshot) => {
   const totalDemand = new Map();
 
   for (const item of cart || []) {
-    const demand = unitDemand(item, snapshot);
+    const { demand, components } = unitDemand(item, snapshot);
     if (!demand) {
-      lines.set(item.id, { status: AVAILABILITY.UNAVAILABLE });
+      lines.set(item.id, components.length > 0
+        ? { status: AVAILABILITY.UNAVAILABLE, components }
+        : { status: AVAILABILITY.UNAVAILABLE });
       continue;
     }
     const quantity = Number(item.quantity) || 0;
@@ -73,9 +100,14 @@ export const evaluateCartAvailability = (cart, snapshot) => {
       if (totalDemand.get(productId) > stock) short = true;
     });
     if (!Number.isFinite(available)) available = quantity; // combo without components: the server decides
-    lines.set(item.id, short || available < quantity
-      ? { status: AVAILABILITY.INSUFFICIENT, available }
-      : { status: AVAILABILITY.OK });
+    if (!(short || available < quantity)) {
+      lines.set(item.id, { status: AVAILABILITY.OK });
+      continue;
+    }
+    const components = isComboLine(item) ? shortComponents(demand, totalDemand, snapshot) : [];
+    lines.set(item.id, components.length > 0
+      ? { status: AVAILABILITY.INSUFFICIENT, available, components }
+      : { status: AVAILABILITY.INSUFFICIENT, available });
   }
 
   const idsWith = (status) => [...lines].filter(([, line]) => line.status === status).map(([id]) => id);
