@@ -4,11 +4,12 @@ import { evaluateCartAvailability, AVAILABILITY } from '@/lib/cartAvailability';
 const product = (id, extra = {}) => ({ id, is_active: true, ...extra });
 const combo = (id, items, extra = {}) => ({ id, is_active: true, items, ...extra });
 
-const snapshot = ({ products = [], combos = [], stock = {}, names = {} } = {}) => ({
+const snapshot = ({ products = [], combos = [], stock = {}, names = {}, switchedOff = {} } = {}) => ({
   products: new Map(products.map((p) => [p.id, p])),
   combos: new Map(combos.map((c) => [c.id, c])),
   stock: new Map(Object.entries(stock)),
-  names: new Map(Object.entries(names))
+  names: new Map(Object.entries(names)),
+  switchedOff: new Map(Object.entries(switchedOff))
 });
 
 const productLine = (id, quantity = 1) => ({ id, quantity, name: id });
@@ -107,6 +108,35 @@ describe('evaluateCartAvailability', () => {
   it('does not block an empty cart and ignores lines it cannot classify without crashing', () => {
     expect(evaluateCartAvailability([], snapshot()).blocking).toBe(false);
     expect(() => evaluateCartAvailability([{ id: 'x' }], snapshot())).not.toThrow();
+  });
+
+  describe('combo switched off by the system because of its components', () => {
+    const names = { p2: { name_es: 'Huevos', name_en: 'Eggs' } };
+
+    it('still lists the components that caused it when the combo row is hidden from the visitor', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({ switchedOff: { c1: ['p2'] }, names })
+      );
+      expect(result.lines.get('c1')).toEqual({
+        status: AVAILABILITY.UNAVAILABLE,
+        components: [{ id: 'p2', status: 'inactive', name_es: 'Huevos', name_en: 'Eggs' }]
+      });
+      expect(result.blocking).toBe(true);
+    });
+
+    it('lists them too when the row is readable but inactive (admin view)', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({ combos: [combo('c1', [{ product_id: 'p2', quantity: 1 }], { is_active: false })], switchedOff: { c1: ['p2'] }, names })
+      );
+      expect(result.lines.get('c1').components).toEqual([{ id: 'p2', status: 'inactive', name_es: 'Huevos', name_en: 'Eggs' }]);
+    });
+
+    it('shows no list for a combo switched off by hand (the server reports no components for it)', () => {
+      const result = evaluateCartAvailability([comboLine('c1')], snapshot({ names }));
+      expect(result.lines.get('c1')).toEqual({ status: AVAILABILITY.UNAVAILABLE });
+    });
   });
 
   describe('component detail of a combo line', () => {

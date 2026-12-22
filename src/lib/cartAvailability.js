@@ -5,6 +5,7 @@
  *   products: Map<id, { id, is_active, ... }>      combos: Map<id, { id, is_active, items: [{ product_id, quantity }] }>
  *   stock:    Map<productId, number>                available units (active batches that have not expired)
  *   names:    Map<productId, { name_es, name_en }>  optional; labels for the component detail of a combo line
+ *   switchedOff: Map<comboId, productId[]>      optional; components the server reports for combos that are off sale
  *
  * A line missing from the snapshot is unavailable: the public catalog hides inactive rows (RLS) and deleted
  * rows do not exist, so "not returned" means "cannot be bought". The server refuses the same cases
@@ -31,14 +32,20 @@ const withName = (component, snapshot) => {
 /**
  * What one unit of the line needs.
  * - { demand }: units of each product, when the line can be bought.
- * - { components }: the components that block a combo (inactive or missing); [] for a plain product or a combo that is itself off sale.
+ * - { components }: the components that block a combo (inactive or missing); [] for a plain product or a combo that was
+ *   switched off by hand. A combo the system switched off lists the components that caused it.
  */
 const unitDemand = (item, snapshot) => {
   if (!isComboLine(item)) {
     return onSale(snapshot.products?.get(item.id)) ? { demand: new Map([[item.id, 1]]) } : { components: [] };
   }
   const comboRow = snapshot.combos?.get(item.id);
-  if (!onSale(comboRow)) return { components: [] };
+  if (!onSale(comboRow)) {
+    // A combo the system switched off because of its components still names them (the server reports components
+    // only for those combos); one switched off by hand, or deleted, has none to name.
+    const switchedOff = snapshot.switchedOff?.get(item.id) || [];
+    return { components: switchedOff.map((id) => withName({ id, status: 'inactive' }, snapshot)) };
+  }
 
   const demand = new Map();
   const blocked = new Map();
