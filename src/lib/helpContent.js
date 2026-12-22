@@ -90,6 +90,21 @@ export const HELP_SECTIONS = [
     ]
   },
   {
+    id: 'help-assistant',
+    roles: ADMIN_ROLES,
+    title: { es: 'Esta ayuda', en: 'This help' },
+    entries: [
+      {
+        id: 'hide-help-launcher',
+        question: { es: '¿Puedo ocultar el botón flotante de ayuda?', en: 'Can I hide the floating help button?' },
+        answer: {
+          es: "Sí. Abre la ayuda y marca 'Ocultar el botón flotante de ayuda' al final. La preferencia es tuya y se guarda en este navegador: no afecta a otros administradores. Con el botón oculto sigues pudiendo abrir la ayuda con F1 o desde el menú de tu usuario (entrada 'Ayuda para administración'), que también sirve en el móvil. Las advertencias financieras siguen abriendo la ayuda solas aunque el botón esté oculto. Para volver a mostrarlo, abre la ayuda y desmarca la casilla.",
+          en: "Yes. Open the help and tick 'Hide the floating help button' at the bottom. The preference is yours and is stored in this browser: it does not affect other administrators. With the button hidden you can still open the help with F1 or from your user menu ('Admin help' entry), which also works on mobile. Financial warnings still open the help by themselves even when the button is hidden. To show it again, open the help and untick the box."
+        }
+      }
+    ]
+  },
+  {
     id: 'platform',
     roles: ['super_admin'],
     title: { es: 'Sistema y acciones críticas', en: 'System and critical actions' },
