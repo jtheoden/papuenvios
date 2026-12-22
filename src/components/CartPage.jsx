@@ -1691,7 +1691,7 @@ const CartPage = ({ onNavigate }) => {
                         <div className="flex-grow min-w-0">
                           <h3 className="font-semibold text-gray-800 mb-1 break-words">
                             {displayName}
-                            {isCombo && <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">COMBO</span>}
+                            {isCombo && <span className="ml-2 text-xs font-semibold bg-brand text-brand-foreground px-2 py-1 rounded-full">COMBO</span>}
                           </h3>
                           <p className="text-sm text-gray-500 mb-2">
                             {language === 'es' ? 'Precio unitario: ' : 'Unit price: '}
@@ -1704,6 +1704,27 @@ const CartPage = ({ onNavigate }) => {
                           </p>
                           {lineAvailability?.status === AVAILABILITY.UNAVAILABLE && (
                             <p className="mt-2 text-sm font-semibold text-red-700">{t('cart.availability.unavailable')}</p>
+                          )}
+                          {lineAvailability?.components?.length > 0 && (
+                            <div className="mt-2">
+                              <p id={`availability-components-${item.id}`} className="text-sm font-semibold text-red-700">
+                                {t('cart.availability.components.title')}
+                              </p>
+                              <ul aria-labelledby={`availability-components-${item.id}`} className="mt-1 list-disc pl-5 text-sm text-red-700">
+                                {lineAvailability.components.map((component) => (
+                                  <li key={component.id}>
+                                    <span className="font-semibold">
+                                      {(language === 'es' ? component.name_es : (component.name_en || component.name_es))
+                                        || t('cart.availability.components.unknownName')}
+                                    </span>
+                                    {' '}
+                                    {component.status === 'insufficient'
+                                      ? t('cart.availability.components.insufficient', { available: component.available, needed: component.needed })
+                                      : t('cart.availability.components.inactive')}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           )}
                           {lineAvailability?.status === AVAILABILITY.INSUFFICIENT && (
                             <div className="mt-2 flex flex-wrap items-center gap-3">

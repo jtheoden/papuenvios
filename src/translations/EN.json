@@ -2073,7 +2073,13 @@
       "recheckBlocked": "While you were confirming, an item stopped being available or its stock changed. No order was created: review your cart.",
       "priceChanged": "The price changed in the catalog and your cart now shows the current one: {names}.",
       "pricesChangedAbort": "The price of an item changed in the catalog. The order was not created: review the total and confirm again.",
-      "dismiss": "Dismiss price notice"
+      "dismiss": "Dismiss price notice",
+      "components": {
+        "title": "Combo items that are missing:",
+        "inactive": "is no longer available",
+        "insufficient": "{available} left, {needed} needed",
+        "unknownName": "Unidentified product"
+      }
     },
     "stock": {
       "insufficient": "One of the products in your order no longer has enough stock. Your cart is kept: review the quantities and try again.",

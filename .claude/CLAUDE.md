@@ -118,6 +118,16 @@ codegraph init .
 
 ---
 
+## Versionado
+
+Semver en `package.json` (y `package-lock.json`), base `0.1.0` (2026-12-22). Cada despliegue a produccion lleva su version:
+- **PATCH** (`0.1.0` -> `0.1.1`): fixes sin funcionalidad nueva.
+- **MINOR** (`0.1.x` -> `0.2.0`): funcionalidad nueva visible.
+- **MAJOR**: ruptura de contrato o migracion incompatible.
+Subir la version en el mismo PR que se despliega, anotarla junto al deploy en `TRACKING_PROGRESS.md` y crear el tag git `vX.Y.Z` al mergear (el merge a `main` despliega solo a produccion).
+
+---
+
 ## Reglas de Commits
 
 Conventional Commits obligatorio:

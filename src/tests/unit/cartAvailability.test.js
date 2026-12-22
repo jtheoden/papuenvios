@@ -4,10 +4,11 @@ import { evaluateCartAvailability, AVAILABILITY } from '@/lib/cartAvailability';
 const product = (id, extra = {}) => ({ id, is_active: true, ...extra });
 const combo = (id, items, extra = {}) => ({ id, is_active: true, items, ...extra });
 
-const snapshot = ({ products = [], combos = [], stock = {} } = {}) => ({
+const snapshot = ({ products = [], combos = [], stock = {}, names = {} } = {}) => ({
   products: new Map(products.map((p) => [p.id, p])),
   combos: new Map(combos.map((c) => [c.id, c])),
-  stock: new Map(Object.entries(stock))
+  stock: new Map(Object.entries(stock)),
+  names: new Map(Object.entries(names))
 });
 
 const productLine = (id, quantity = 1) => ({ id, quantity, name: id });
@@ -106,5 +107,89 @@ describe('evaluateCartAvailability', () => {
   it('does not block an empty cart and ignores lines it cannot classify without crashing', () => {
     expect(evaluateCartAvailability([], snapshot()).blocking).toBe(false);
     expect(() => evaluateCartAvailability([{ id: 'x' }], snapshot())).not.toThrow();
+  });
+
+  describe('component detail of a combo line', () => {
+    const items = [{ product_id: 'p1', quantity: 2 }, { product_id: 'p2', quantity: 1 }, { product_id: 'p3', quantity: 1 }];
+    const names = { p1: { name_es: 'Arroz', name_en: 'Rice' }, p2: { name_es: 'Huevos', name_en: 'Eggs' }, p3: { name_es: 'Aceite', name_en: 'Oil' } };
+
+    it('lists exactly the inactive components of an unavailable combo, with their names', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({
+          products: [product('p1'), product('p2', { is_active: false }), product('p3')],
+          combos: [combo('c1', items)],
+          stock: { p1: 9, p2: 9, p3: 9 },
+          names
+        })
+      );
+      expect(result.lines.get('c1').components).toEqual([
+        { id: 'p2', status: 'inactive', name_es: 'Huevos', name_en: 'Eggs' }
+      ]);
+    });
+
+    it('lists every failing component, and a component missing from the live catalog as missing', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({
+          products: [product('p1', { is_active: false })],
+          combos: [combo('c1', items)],
+          stock: { p1: 9 },
+          names
+        })
+      );
+      expect(result.lines.get('c1').components.map((c) => [c.id, c.status])).toEqual([
+        ['p1', 'inactive'], ['p2', 'missing'], ['p3', 'missing']
+      ]);
+    });
+
+    it('leaves the name empty when it is not known instead of inventing one', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1')],
+        snapshot({ products: [product('p1'), product('p3')], combos: [combo('c1', items)], stock: { p1: 9, p3: 9 } })
+      );
+      expect(result.lines.get('c1').components).toEqual([{ id: 'p2', status: 'missing' }]);
+    });
+
+    it('lists the components that run short for an insufficient combo, with the units left and the units needed', () => {
+      const result = evaluateCartAvailability(
+        [comboLine('c1', 3)],
+        snapshot({
+          products: [product('p1'), product('p2'), product('p3')],
+          combos: [combo('c1', items)],
+          stock: { p1: 5, p2: 10, p3: 2 },
+          names
+        })
+      );
+      expect(result.lines.get('c1')).toMatchObject({ status: AVAILABILITY.INSUFFICIENT, available: 2 });
+      expect(result.lines.get('c1').components).toEqual([
+        { id: 'p1', status: 'insufficient', available: 5, needed: 6, name_es: 'Arroz', name_en: 'Rice' },
+        { id: 'p3', status: 'insufficient', available: 2, needed: 3, name_es: 'Aceite', name_en: 'Oil' }
+      ]);
+    });
+
+    it('counts a product bought alone toward the shortage of the component (shared demand)', () => {
+      const result = evaluateCartAvailability(
+        [productLine('p1', 3), comboLine('c1', 1)],
+        snapshot({
+          products: [product('p1'), product('p2'), product('p3')],
+          combos: [combo('c1', items)],
+          stock: { p1: 4, p2: 9, p3: 9 },
+          names
+        })
+      );
+      expect(result.lines.get('c1').components).toEqual([
+        { id: 'p1', status: 'insufficient', available: 4, needed: 5, name_es: 'Arroz', name_en: 'Rice' }
+      ]);
+    });
+
+    it('does not add components to a plain product line nor to an available line', () => {
+      const result = evaluateCartAvailability(
+        [productLine('gone'), productLine('p1')],
+        snapshot({ products: [product('p1')], stock: { p1: 5 } })
+      );
+      expect(result.lines.get('gone').components).toBeUndefined();
+      expect(result.lines.get('p1').components).toBeUndefined();
+    });
   });
 });

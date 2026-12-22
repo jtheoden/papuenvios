@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const state = { tables: {}, calls: [] };
+const state = { tables: {}, calls: [], rpc: { data: [], error: null }, rpcCalls: [] };
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    rpc: (fn, args) => {
+      state.rpcCalls.push([fn, args]);
+      return Promise.resolve(state.rpc);
+    },
     from: (table) => {
       const call = { table, filters: [] };
       state.calls.push(call);
@@ -29,6 +33,8 @@ describe('fetchCartSnapshot', () => {
   beforeEach(() => {
     state.tables = {};
     state.calls = [];
+    state.rpc = { data: [], error: null };
+    state.rpcCalls = [];
   });
 
   it('reads products, combo components and active inventory for exactly the ids in the cart', async () => {
@@ -81,5 +87,53 @@ describe('fetchCartSnapshot', () => {
   it('throws when a read fails, so the caller can fail open instead of blocking the customer on a network error', async () => {
     state.tables = { products: { data: null, error: { message: 'boom', code: '500' } } };
     await expect(fetchCartSnapshot([productLine('p1')])).rejects.toBeTruthy();
+  });
+
+  describe('names for the component detail', () => {
+    it('takes the names of components that are on sale from the products read', async () => {
+      state.tables = {
+        combo_products: { data: [{ id: 'c1', is_active: true, combo_items: [{ product_id: 'p2', quantity: 1 }] }], error: null },
+        products: { data: [{ id: 'p2', is_active: true, name_es: 'Arroz', name_en: 'Rice' }], error: null },
+        inventory: { data: [], error: null }
+      };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1')]);
+
+      expect(snapshot.names.get('p2')).toEqual({ name_es: 'Arroz', name_en: 'Rice' });
+    });
+
+    it('asks the server for the names of the components that are not on sale, once for all combos in the cart', async () => {
+      state.tables = {
+        combo_products: { data: [{ id: 'c1', is_active: true, combo_items: [{ product_id: 'p2', quantity: 1 }] }, { id: 'c2', is_active: true, combo_items: [] }], error: null },
+        products: { data: [], error: null },
+        inventory: { data: [], error: null }
+      };
+      state.rpc = { data: [{ combo_id: 'c1', product_id: 'p2', name_es: 'Huevos', name_en: 'Eggs' }], error: null };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1'), comboLine('c2')]);
+
+      expect(state.rpcCalls).toEqual([['get_combo_unavailable_components', { p_combo_ids: ['c1', 'c2'] }]]);
+      expect(snapshot.names.get('p2')).toEqual({ name_es: 'Huevos', name_en: 'Eggs' });
+    });
+
+    it('does not call the server when the cart has no combos', async () => {
+      state.tables = { products: { data: [{ id: 'p1', is_active: true }], error: null }, inventory: { data: [], error: null } };
+      await fetchCartSnapshot([productLine('p1')]);
+      expect(state.rpcCalls).toEqual([]);
+    });
+
+    it('still returns the snapshot, without those names, when the names call fails (cosmetic data, never blocks)', async () => {
+      state.tables = {
+        combo_products: { data: [{ id: 'c1', is_active: true, combo_items: [{ product_id: 'p2', quantity: 1 }] }], error: null },
+        products: { data: [], error: null },
+        inventory: { data: [], error: null }
+      };
+      state.rpc = { data: null, error: { message: 'boom' } };
+
+      const snapshot = await fetchCartSnapshot([comboLine('c1')]);
+
+      expect(snapshot.combos.get('c1').items).toHaveLength(1);
+      expect(snapshot.names.size).toBe(0);
+    });
   });
 });
