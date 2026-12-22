@@ -1,15 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Checkbox from '@/components/ui/Checkbox';
 import { getHelpSectionForPage, getHelpSectionsForRole } from '@/lib/helpContent';
 import { FINANCIAL_RISK_WARNING_EVENT } from '@/lib/financialRiskWarnings';
+import { OPEN_HELP_EVENT, isHelpLauncherHidden, setHelpLauncherHidden } from '@/lib/adminHelpPreference';
 
 const AVATAR_URL = '/images/superadmin-chatbot-avatar.png';
 
-export default function HelpCenter({ userRole, language = 'es', t, currentPage }) {
+export default function HelpCenter({ userRole, userId, language = 'es', t, currentPage }) {
   const [open, setOpen] = useState(false);
+  const [launcherHidden, setLauncherHidden] = useState(() => isHelpLauncherHidden(userId));
+  const returnFocus = useRef(null);
   const [activeSectionId, setActiveSectionId] = useState(null);
   const [search, setSearch] = useState('');
   const [routeTab, setRouteTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
@@ -60,6 +64,19 @@ export default function HelpCenter({ userRole, language = 'es', t, currentPage }
     window.addEventListener(FINANCIAL_RISK_WARNING_EVENT, onFinancialRisk);
     return () => window.removeEventListener(FINANCIAL_RISK_WARNING_EVENT, onFinancialRisk);
   }, []);
+  useEffect(() => { setLauncherHidden(isHelpLauncherHidden(userId)); }, [userId]);
+
+  useEffect(() => {
+    const openHelp = () => setOpen(true);
+    window.addEventListener(OPEN_HELP_EVENT, openHelp);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, openHelp);
+  }, []);
+
+  const toggleLauncher = (hidden) => {
+    setLauncherHidden(hidden);
+    setHelpLauncherHidden(userId, hidden);
+  };
+
   const entries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase(isSpanish ? 'es' : 'en');
     if (!query) return activeSection?.entries || [];
@@ -87,7 +104,7 @@ export default function HelpCenter({ userRole, language = 'es', t, currentPage }
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      {typeof document !== 'undefined' && createPortal(
+      {(!launcherHidden || financialWarning) && typeof document !== 'undefined' && createPortal(
         <Dialog.Trigger asChild>
           <Button
             type="button"
@@ -117,7 +134,16 @@ export default function HelpCenter({ userRole, language = 'es', t, currentPage }
       )}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/40" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] flex max-h-[85vh] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl focus:outline-none" style={{ borderColor: 'var(--brand-border, #e5e7eb)' }}>
+        <Dialog.Content
+          onOpenAutoFocus={() => { returnFocus.current = document.activeElement; }}
+          onCloseAutoFocus={(event) => {
+            // With the launcher hidden Radix has no trigger to return to: give focus back to whatever opened the dialog.
+            if (launcherHidden && returnFocus.current?.isConnected) {
+              event.preventDefault();
+              returnFocus.current.focus();
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-[81] flex max-h-[85vh] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl focus:outline-none" style={{ borderColor: 'var(--brand-border, #e5e7eb)' }}>
           <div className="flex items-center gap-3 border-b border-gray-200 p-4 sm:p-5">
             <img src={AVATAR_URL} alt="" className="h-12 w-12 rounded-full object-cover" />
             <div className="min-w-0 flex-1">
@@ -218,6 +244,14 @@ export default function HelpCenter({ userRole, language = 'es', t, currentPage }
               <p className="mt-5 text-xs" style={{ color: 'var(--brand-muted-text, #6b7280)' }}>
                 {t('helpCenter.disclaimer')}
               </p>
+              <Checkbox
+                id="help-hide-launcher"
+                className="mt-4"
+                checked={launcherHidden}
+                onChange={toggleLauncher}
+                label={t('helpCenter.hideLauncher')}
+                helper={t('helpCenter.hideLauncherHint')}
+              />
             </section>
           </div>
         </Dialog.Content>

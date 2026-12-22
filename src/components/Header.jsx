@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ShoppingBag, Globe, DollarSign, BarChart3, Settings, ShoppingCart, User as UserIcon, LogIn, LogOut, ShieldCheck, Users, LayoutDashboard, ChevronDown, Crown, Zap, Star, Home, Package, Banknote, BookOpen } from 'lucide-react';
+import { Menu, X, ShoppingBag, Globe, DollarSign, BarChart3, Settings, ShoppingCart, User as UserIcon, LogIn, LogOut, ShieldCheck, Users, LayoutDashboard, ChevronDown, Crown, Zap, Star, Home, Package, Banknote, BookOpen, HelpCircle } from 'lucide-react';
+import { OPEN_HELP_EVENT } from '@/lib/adminHelpPreference';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Button } from '@/components/ui/button';
 import HelpCenter from '@/components/help/HelpCenter';
@@ -313,6 +314,7 @@ const Header = ({ currentPage, onNavigate }) => {
             {isAdmin && (
               <HelpCenter
                 userRole={userRole}
+                userId={user?.id}
                 language={language}
                 t={t}
                 currentPage={currentPage}
@@ -428,6 +430,23 @@ const Header = ({ currentPage, onNavigate }) => {
                           <UserIcon className="w-4 h-4" />
                           {language === 'es' ? 'Panel de Usuario' : 'User Panel'}
                         </button>
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              // The menu closes right after: remember the avatar button, which stays, as the place to return focus to.
+                              userMenu.ref.current?.querySelector('[aria-haspopup]')?.focus();
+                              window.dispatchEvent(new Event(OPEN_HELP_EVENT));
+                              setIsUserMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${MENU_IDLE} ${ICON_FOCUS} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset`}
+                          >
+                            <HelpCircle className="w-4 h-4" />
+                            {t('helpCenter.menuItem')}
+                          </button>
+                        )}
 
                         <div className="border-t border-[color:var(--brand-border)] my-1" />
 

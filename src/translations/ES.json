@@ -9,7 +9,10 @@
     "searchLabel": "Buscar en esta sección",
     "searchPlaceholder": "Buscar una respuesta…",
     "noResults": "No encontramos respuestas para esa búsqueda.",
-    "disclaimer": "Ayuda informativa estática; no ejecuta acciones ni reemplaza los procedimientos oficiales."
+    "disclaimer": "Ayuda informativa estática; no ejecuta acciones ni reemplaza los procedimientos oficiales.",
+    "hideLauncher": "Ocultar el botón flotante de ayuda",
+    "hideLauncherHint": "Podrás abrirla desde el menú de tu cuenta (avatar) o con F1. Las advertencias financieras la seguirán abriendo.",
+    "menuItem": "Ayuda para administración"
   },
   "common": {
     "pagination": {

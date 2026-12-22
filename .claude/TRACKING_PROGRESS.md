@@ -911,3 +911,9 @@ Follow-up committed on `feat/theme-controls-links-logo` in five new commits (no 
 - Applied to: Movimientos financieros manuales (10 per page), ofertas (10, resets on filter/search), tipos de remesa (10), categorías de producto (10), combos (12 = divisible by the 2/3 grid columns), testimonios (10), and the category rules and discounts tables of Gestión de Usuarios (10).
 - Already paginated before (untouched): `DataTable` consumers (Historial de órdenes/órdenes, Historial de pagos Zelle, inventario, usuarios), Registro de actividad, Remesas admin and Pedidos del usuario (each with its own bar). Unifying those onto the shared bar is a possible later cleanup, not needed for behaviour.
 - No database change. Not verified in a real browser before merge (the preview has no admin session); verified read-only in production with the admin session after the deploy (see the entry's follow-up).
+
+### 2026-12-22 — Admin: ocultar el boton flotante de ayuda (branch `feat/admin-help-hide`, version 0.5.0)
+- Per-user, per-browser preference (`papuenvios.helpLauncher.<userId>` in localStorage, module `src/lib/adminHelpPreference.js`). A checkbox at the end of the help dialog hides/shows the floating launcher (`helpCenter.hideLauncher*`, ES/EN).
+- The help stays reachable with the launcher hidden: F1, a new admin-only entry in the user menu (works on mobile, dispatches `OPEN_HELP_EVENT`), and financial risk warnings still auto-open it (the red indicator was on the launcher, but the dialog itself opens on its own).
+- Help content: new section "Esta ayuda" explaining the option. No database change. MINOR bump (0.4.0 -> 0.5.0).
+- Known limit: the preference is per browser, not synced across devices (deliberate: no DB change). 
