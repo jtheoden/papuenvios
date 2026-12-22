@@ -63,6 +63,7 @@ const Checkbox = ({
 					onChange={(e) => onChange?.(e.target.checked)}
 					disabled={disabled}
 					aria-invalid={!!error}
+					aria-describedby={id && (error || helper) ? `${id}-desc` : undefined}
 					className="sr-only" // Hide but keep accessible
 				/>
 
@@ -80,12 +81,12 @@ const Checkbox = ({
 
 			{/* Helper or Error Text */}
 			{error && (
-				<p className="text-xs text-red-600 font-medium ml-7">
+				<p id={id ? `${id}-desc` : undefined} className="text-xs text-red-600 font-medium ml-7">
 					{error}
 				</p>
 			)}
 			{helper && !error && (
-				<p className="text-xs text-gray-600 ml-7">
+				<p id={id ? `${id}-desc` : undefined} className="text-xs text-gray-600 ml-7">
 					{helper}
 				</p>
 			)}

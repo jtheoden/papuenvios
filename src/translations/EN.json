@@ -9,7 +9,10 @@
     "searchLabel": "Search this section",
     "searchPlaceholder": "Search for an answer…",
     "noResults": "No answers found for that search.",
-    "disclaimer": "Static informational help; it does not perform actions or replace official procedures."
+    "disclaimer": "Static informational help; it does not perform actions or replace official procedures.",
+    "hideLauncher": "Hide the floating help button",
+    "hideLauncherHint": "You can open it from your account menu (avatar) or with F1. Financial warnings will still open it.",
+    "menuItem": "Admin help"
   },
   "common": {
     "pagination": {
