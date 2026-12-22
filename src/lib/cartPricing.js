@@ -144,6 +144,47 @@ export const buildCartLinesLive = async (cart, priceItem, getRate) => {
 };
 
 /**
+ * A cart item is a copy of the catalog row taken when it was added, so a repricing leaves it stale. Compare every
+ * line with the LIVE catalog row and replace the copy of the ones whose unit price moved.
+ *
+ * The add-time snapshot (displayed_price, calculated_price_usd) is dropped from a refreshed item: it records what the
+ * visitor saw then and would win over the catalog price in getCartItemUnitPrice.
+ * An item missing from the live catalog, or whose live row has no usable price, is left untouched (listed in
+ * `missingIds` for the former) so a bad read never overwrites a priced line.
+ *
+ * @param {Array<object>} cart
+ * @param {{products: Map<string, object>, combos: Map<string, object>}} live - live rows by id (final_price, base_currency_id)
+ * @param {(item: object) => number} priceItem - unit price of an item, e.g. getCartItemUnitPrice with its context
+ * @returns {{cart: Array<object>, changedIds: string[], missingIds: string[]}}
+ */
+export const refreshCartFromCatalog = (cart, live, priceItem) => {
+  const changedIds = [];
+  const missingIds = [];
+
+  const next = (cart || []).map((item) => {
+    const isCombo = Boolean(item.products);
+    const row = (isCombo ? live?.combos : live?.products)?.get(item.id);
+    if (!row) {
+      missingIds.push(item.id);
+      return item;
+    }
+    if (resolveComboPrice(row) === null) return item;
+
+    // eslint-disable-next-line no-unused-vars
+    const { displayed_price, displayed_currency_id, calculated_price_usd, ...rest } = item;
+    const refreshed = isCombo
+      ? { ...rest, finalPrice: row.final_price, final_price: row.final_price }
+      : { ...rest, final_price: row.final_price, base_currency_id: row.base_currency_id ?? item.base_currency_id };
+
+    if (Object.is(priceItem(refreshed), priceItem(item))) return item;
+    changedIds.push(item.id);
+    return refreshed;
+  });
+
+  return { cart: next, changedIds, missingIds };
+};
+
+/**
  * Build the cart lines and subtotal with cent-exact amounts.
  *
  *  - unitPrice  = cent-rounded unit price

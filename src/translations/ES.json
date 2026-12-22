@@ -2067,6 +2067,19 @@
       "title": "¡Bienvenido de vuelta!",
       "description": "Continúa con tu compra donde la dejaste."
     },
+    "availability": {
+      "blocked": "Algunos artículos de tu carrito ya no se pueden comprar tal como están. Revísalos para continuar.",
+      "unavailable": "Ya no está disponible. Quítalo del carrito para continuar.",
+      "insufficient": "Solo quedan {available} disponibles. Ajusta la cantidad para continuar.",
+      "outOfStock": "Sin stock por ahora. Quítalo del carrito para continuar.",
+      "adjust": "Ajustar a las unidades disponibles",
+      "removeUnavailable": "Quitar no disponibles",
+      "checkoutBlocked": "Resuelve los artículos marcados para poder continuar con el pedido.",
+      "recheckBlocked": "Mientras confirmabas, algún artículo dejó de estar disponible o su stock cambió. No se creó ningún pedido: revisa tu carrito.",
+      "priceChanged": "El precio cambió en el catálogo y tu carrito ya muestra el vigente: {names}.",
+      "pricesChangedAbort": "El precio de algún artículo cambió en el catálogo. No se creó el pedido: revisa el total y confirma de nuevo.",
+      "dismiss": "Cerrar aviso de precios"
+    },
     "stock": {
       "insufficient": "Uno de los productos de tu pedido ya no tiene stock suficiente. Tu carrito se conserva: revisa las cantidades e inténtalo de nuevo.",
       "insufficientItem": "\"{name}\" ya no tiene stock suficiente (disponibles: {available}). Tu carrito se conserva: ajusta la cantidad e inténtalo de nuevo.",
