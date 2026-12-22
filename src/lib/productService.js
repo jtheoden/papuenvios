@@ -244,6 +244,22 @@ export const setProductImageUrl = withCatalogInvalidation(async (productId, imag
   }
 });
 
+/**
+ * How many combos the system switched off because of this product (used right after deactivating it).
+ * Returns 0 when the count cannot be read: it is informational only.
+ */
+export const countCombosDeactivatedByProduct = async (productId) => {
+  const { count, error } = await supabase
+    .from('combo_products')
+    .select('id', { count: 'exact', head: true })
+    .eq('auto_deactivated_by_product_id', productId);
+  if (error) {
+    logError(parseSupabaseError(error), { operation: 'countCombosDeactivatedByProduct', productId });
+    return 0;
+  }
+  return count || 0;
+};
+
 export const setProductActiveState = withCatalogInvalidation(async (productId, isActive) => {
   try {
     if (!productId) {

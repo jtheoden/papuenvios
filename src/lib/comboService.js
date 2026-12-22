@@ -395,6 +395,36 @@ export const setComboActiveState = withCatalogInvalidation(async (comboId, isAct
 });
 
 /**
+ * Combos switched off by the system (a component product was deactivated) whose components are ALL available
+ * again, so the admin can offer to reactivate them. Admin only (the database refuses anyone else).
+ * @returns {Promise<Array>} [{ combo_id, name_es, name_en, by_product_id, by_product_name_es, by_product_name_en }]
+ */
+export const listComboReactivationCandidates = async () => {
+  const { data, error } = await supabase.rpc('list_combo_reactivation_candidates');
+  if (error) {
+    const appError = parseSupabaseError(error);
+    logError(appError, { operation: 'listComboReactivationCandidates' });
+    throw appError;
+  }
+  return data || [];
+};
+
+/**
+ * Reactivate combos the system switched off. The database re-checks availability and eligibility per combo.
+ * @param {string[]} comboIds - at most 50
+ * @returns {Promise<Array>} one row per combo: { combo_id, reactivated, reason: null | 'not_available' | 'not_eligible' }
+ */
+export const reactivateCombos = withCatalogInvalidation(async (comboIds) => {
+  const { data, error } = await supabase.rpc('reactivate_combos', { p_combo_ids: comboIds });
+  if (error) {
+    const appError = parseSupabaseError(error);
+    logError(appError, { operation: 'reactivateCombos', count: comboIds?.length });
+    throw appError;
+  }
+  return data || [];
+});
+
+/**
  * Delete a combo (hard delete) through ONE fail-closed database transaction (delete_combo):
  * the database locks the component batches, applies the blocker predicate (any order that
  * references the combo with ANY item_type and is open / unknown, or still holds a reserved

@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/use-toast';
 import { validateAndProcessImage } from '@/lib/imageUtils';
 import { isImageUploadError, getImageUploadMessageKey } from '@/lib/imageStorage';
 import { isStockBelowReservedError } from '@/lib/stockErrors';
-import { createProduct, deleteProduct, setProductActiveState, updateProduct as updateProductDB } from '@/lib/productService';
+import { countCombosDeactivatedByProduct, createProduct, deleteProduct, setProductActiveState, updateProduct as updateProductDB } from '@/lib/productService';
 import { bulkDeleteProducts, previewBulkDeleteProducts } from '@/lib/bulkDeleteService';
 import { isAlreadyDeletedError, shouldRefreshAfterBulkDelete } from '@/lib/deleteOutcomePure';
 import { getPrimaryButtonStyle } from '@/lib/styleUtils';
@@ -622,11 +622,24 @@ const VendorInventoryTab = ({
         { isActive: nextActive }
       );
 
+      // Deactivating a product switches off the combos that contain it: tell the admin how many (informational only).
+      let switchedOffCombos = 0;
+      if (!nextActive) {
+        try {
+          switchedOffCombos = await countCombosDeactivatedByProduct(product.id);
+        } catch {
+          switchedOffCombos = 0;
+        }
+      }
+      const baseDescription = language === 'es'
+        ? `${product.name_es || product.name_en || product.id} ${nextActive ? 'activado' : 'desactivado'}`
+        : `${product.name_en || product.name_es || product.id} ${nextActive ? 'activated' : 'deactivated'}`;
+
       toast({
         title: nextActive ? t('vendor.inventory.productActivated') : t('vendor.inventory.productDeactivated'),
-        description: language === 'es'
-          ? `${product.name_es || product.name_en || product.id} ${nextActive ? 'activado' : 'desactivado'}`
-          : `${product.name_en || product.name_es || product.id} ${nextActive ? 'activated' : 'deactivated'}`
+        description: switchedOffCombos > 0
+          ? `${baseDescription}. ${t('vendor.combosSwitchedOff')} ${switchedOffCombos}`
+          : baseDescription
       });
 
       await onProductsRefresh(true);

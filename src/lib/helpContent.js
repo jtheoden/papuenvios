@@ -60,8 +60,8 @@ export const HELP_SECTIONS = [
         id: 'hide-vs-delete',
         question: { es: '¿Ocultar un producto es lo mismo que eliminarlo?', en: 'Is hiding a product the same as deleting it?' },
         answer: {
-          es: "Ocultar/desactivar conserva el registro y retira el producto del catálogo público; se bloquea con pedidos en curso que lo incluyan directamente o en un combo. Eliminar es borrado físico e irreversible de producto, inventario y movimientos, y desactiva sus combos. Bloquea con pedidos no despachados/cerrados o asignaciones reservadas; estados desconocidos también bloquean. Despachados, entregados, completados y cancelados sin reservas no bloquean el borrado.",
-          en: "Hiding/deactivating keeps the record and removes the product from the public catalog; in-flight orders containing it directly or in a combo block it. Delete is physical and irreversible removal of product, inventory and movements, and deactivates its combos. Orders not dispatched/closed or reserved allocations block deletion; unknown statuses also block it. Dispatched, delivered, completed and cancelled orders without reservations do not block deletion."
+          es: "Ocultar/desactivar conserva el registro y retira el producto del catálogo público; se bloquea con pedidos en curso que lo incluyan directamente o en un combo. Además desactiva automáticamente los combos activos que lo contienen (ver Combos). Eliminar es borrado físico e irreversible de producto, inventario y movimientos, y desactiva sus combos. Bloquea con pedidos no despachados/cerrados o asignaciones reservadas; estados desconocidos también bloquean. Despachados, entregados, completados y cancelados sin reservas no bloquean el borrado.",
+          en: "Hiding/deactivating keeps the record and removes the product from the public catalog; in-flight orders containing it directly or in a combo block it. It also automatically deactivates the active combos that contain it (see Combos). Delete is physical and irreversible removal of product, inventory and movements, and deactivates its combos. Orders not dispatched/closed or reserved allocations block deletion; unknown statuses also block it. Dispatched, delivered, completed and cancelled orders without reservations do not block deletion."
         }
       },
       {
@@ -582,6 +582,14 @@ const ADMIN_CONTEXT_GUIDES = {
         answer: {
           es: "Los combos no tienen stock propio: la disponibilidad depende del stock de cada componente y de las cantidades requeridas. El precio base se calcula con costos de componentes × cantidades al editar. No confundas esa composición con el reprecio por tasa USD↔CUP: ese flujo escala los totales de combos por la relación de tasas. Borrar un producto desactiva los combos que lo contienen.",
           en: "Combos have no stock of their own: availability depends on each component’s stock and required quantities. Editing computes base price from component costs × quantities. Do not confuse composition with USD↔CUP rate repricing: that flow scales combo totals by the rate ratio. Deleting a product deactivates combos containing it."
+        }
+      },
+      {
+        id: "combo-auto-deactivation",
+        question: { es: "¿Qué pasa con los combos cuando desactivo un producto?", en: "What happens to combos when I deactivate a product?" },
+        answer: {
+          es: "Al desactivar un producto, el sistema desactiva automáticamente todos los combos activos que lo contienen, y la pestaña de Productos te avisa cuántos fueron. Quedarse sin stock NO desactiva combos: el combo se muestra como agotado hasta que haya stock. Nada se reactiva solo. Cuando el producto vuelve a estar disponible (lo activas o repones stock), aparece un diálogo con los combos que el sistema desactivó y que ya tienen todos sus productos activos y con stock suficiente; eliges cuáles activar. Un combo al que aún le falta algún producto no aparece. Los combos que desactivaste tú a mano nunca se tocan ni se ofrecen. 'Ahora no' pospone el aviso hasta tu próxima sesión; puedes activar un combo a mano cuando quieras, sin pasar por el diálogo.",
+          en: "When you deactivate a product, the system automatically deactivates every active combo that contains it, and the Products tab tells you how many. Running out of stock does NOT deactivate combos: the combo shows as sold out until stock returns. Nothing reactivates by itself. When the product is available again (you activate it or add stock), a dialog lists the combos the system deactivated whose products are all active with enough stock; you choose which to activate. A combo still missing any product is not listed. Combos you deactivated by hand are never touched or offered. 'Not now' postpones the prompt until your next session; you can activate a combo by hand at any time without the dialog."
         }
       }
     ], null, [
