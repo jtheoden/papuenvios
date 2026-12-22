@@ -479,7 +479,7 @@ const VendorCombosTab = ({
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
-      <CombosReadyPanel refreshKey={combos} onReactivated={() => refreshCombos?.(true)} />
+      <CombosReadyPanel refreshKey={combos} productsKey={products} onReactivated={() => refreshCombos?.(true)} />
 
       {/* Currency Selector and Add Button */}
       <div className="flex justify-between items-center">
