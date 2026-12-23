@@ -126,10 +126,6 @@ const CartPage = ({ onNavigate }) => {
   const [globalPriceMultiplier, setGlobalPriceMultiplier] = useState(1.0);
   const [businessOpen, setBusinessOpen] = useState(true);
 
-  // Calculate item price based on type (product or combo) - memoized with useCallback
-  const getItemPrice = useCallback((item) => {
-    if (!item) return 0;
-
   // Unit price of a cart item (product or combo). Logic lives in src/lib/cartPricing.js
   const getItemPrice = useCallback(
     (item) => getCartItemUnitPrice(withStoredComboPrice(item, combos), { baseCurrencyId, convertAmount }),

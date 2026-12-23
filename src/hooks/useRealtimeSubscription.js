@@ -315,6 +315,21 @@ export const useRealtimeAppSettings = ({ onUpdate, enabled = true }) => {
 };
 
 /**
+ * useRealtimeCarouselSlides Hook
+ * Subscribes to real-time updates on carousel_slides table
+ */
+export const useRealtimeCarouselSlides = ({ onUpdate, enabled = true }) => {
+  return useRealtimeSubscription({
+    table: 'carousel_slides',
+    event: '*',
+    enabled,
+    onInsert: onUpdate,
+    onUpdate: onUpdate,
+    onDelete: onUpdate
+  });
+};
+
+/**
  * useUserAlerts Hook
  * Loads and manages user alerts from database with real-time updates.
  * Ensures ALL users receive persistent notifications even if offline when event occurred.
