@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Wrench, RefreshCw } from 'lucide-react';
+import { Wrench, RefreshCw, Calendar } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useBusiness } from '@/contexts/BusinessContext';
 import { getMaintenanceMode, subscribeToMaintenanceMode } from '@/lib/businessStatusService';
@@ -58,6 +58,24 @@ const MaintenancePage = () => {
   const logoUrl = visualSettings?.logoUrl || '/placeholder-logo.png';
   const companyName = visualSettings?.companyName || 'PapuEnvíos';
   const primaryColor = visualSettings?.primaryColor || '#3b82f6';
+
+  const formatExpectedEnd = (dateStr) => {
+    if (!dateStr) return null;
+    try {
+      const date = new Date(dateStr);
+      return date.toLocaleString(language === 'es' ? 'es-ES' : 'en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  const expectedEnd = formatExpectedEnd(status?.expected_end_at);
 
   return (
     <div
@@ -112,9 +130,22 @@ const MaintenancePage = () => {
         </h1>
 
         {/* Message */}
-        <p className="text-gray-600 text-lg mb-8 leading-relaxed">
+        <p className="text-gray-600 text-lg mb-6 leading-relaxed">
           {message}
         </p>
+
+        {/* Expected End Time */}
+        {expectedEnd && (
+          <div className="mb-8 p-4 bg-blue-50 rounded-xl border border-blue-100">
+            <div className="flex items-center justify-center gap-2 text-blue-700">
+              <Calendar className="w-5 h-5" />
+              <span className="font-medium">
+                {language === 'es' ? 'Volveremos:' : 'We\'ll be back:'}
+              </span>
+            </div>
+            <p className="text-blue-800 font-semibold mt-1">{expectedEnd}</p>
+          </div>
+        )}
 
         {/* Animated dots */}
         <div className="flex justify-center gap-2 mb-8">

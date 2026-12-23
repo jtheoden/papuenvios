@@ -404,13 +404,56 @@ export const subscribeToGlobalPricing = (callback) => {
 // ============================================================================
 
 /**
+ * Trigger automatic disable of maintenance mode
+ * Called when expected_end_at time has passed
+ */
+const triggerAutoDisableMaintenance = async () => {
+  try {
+    const { error } = await supabase
+      .from('system_config')
+      .update({
+        value_json: {
+          is_enabled: false,
+          message_es: maintenanceModeCache?.message_es || 'Estamos realizando mejoras. Volveremos pronto.',
+          message_en: maintenanceModeCache?.message_en || 'We are making improvements. We will be back soon.',
+          enabled_by: null,
+          enabled_at: null,
+          expected_end_at: null,
+          auto_disable: false,
+          auto_disabled_at: new Date().toISOString()
+        },
+        updated_at: new Date().toISOString()
+      })
+      .eq('key', 'maintenance_mode');
+
+    if (error) {
+      logError(error, { operation: 'triggerAutoDisableMaintenance' });
+    }
+  } catch (error) {
+    logError(error, { operation: 'triggerAutoDisableMaintenance' });
+  }
+};
+
+/**
  * Get maintenance mode status
+ * Automatically disables if expected_end_at has passed and auto_disable is true
  * @returns {Promise<Object>} Maintenance mode config
  */
 export const getMaintenanceMode = async () => {
   try {
     if (maintenanceModeCache && Date.now() - maintenanceModeCacheTime < CACHE_TTL) {
-      return maintenanceModeCache;
+      const status = maintenanceModeCache;
+      if (status && status.is_enabled && status.auto_disable && status.expected_end_at) {
+        const endTime = new Date(status.expected_end_at).getTime();
+        if (Date.now() >= endTime) {
+          await triggerAutoDisableMaintenance();
+          maintenanceModeCache = null;
+        } else {
+          return status;
+        }
+      } else {
+        return status;
+      }
     }
 
     const { data, error } = await supabase
@@ -426,13 +469,34 @@ export const getMaintenanceMode = async () => {
           message_es: 'Estamos realizando mejoras. Volveremos pronto.',
           message_en: 'We are making improvements. We will be back soon.',
           enabled_by: null,
-          enabled_at: null
+          enabled_at: null,
+          expected_end_at: null,
+          auto_disable: false
         };
       }
       throw parseSupabaseError(error);
     }
 
-    maintenanceModeCache = data?.value_json || { is_enabled: false };
+    const status = data?.value_json || { is_enabled: false };
+
+    // Check if we need to auto-disable
+    if (status.is_enabled && status.auto_disable && status.expected_end_at) {
+      const endTime = new Date(status.expected_end_at).getTime();
+      if (Date.now() >= endTime) {
+        await triggerAutoDisableMaintenance();
+        const { data: freshData } = await supabase
+          .from('system_config')
+          .select('value_json')
+          .eq('key', 'maintenance_mode')
+          .single();
+
+        maintenanceModeCache = freshData?.value_json || { is_enabled: false };
+        maintenanceModeCacheTime = Date.now();
+        return maintenanceModeCache;
+      }
+    }
+
+    maintenanceModeCache = status;
     maintenanceModeCacheTime = Date.now();
 
     return maintenanceModeCache;
@@ -464,14 +528,20 @@ export const isMaintenanceModeEnabled = async () => {
  * @param {Object} options - Additional options
  * @param {string} [options.messageEs] - Spanish message
  * @param {string} [options.messageEn] - English message
+ * @param {Date} [options.expectedEndAt] - Expected end time
+ * @param {boolean} [options.autoDisable] - Auto-disable when expectedEndAt is reached
  * @returns {Promise<Object>} Updated maintenance config
  */
 export const setMaintenanceMode = async (isEnabled, options = {}) => {
   try {
+    const autoDisable = isEnabled && options.expectedEndAt ? (options.autoDisable !== false) : false;
+
     const { data, error } = await supabase.rpc('set_maintenance_mode', {
       p_is_enabled: isEnabled,
       p_message_es: options.messageEs || null,
-      p_message_en: options.messageEn || null
+      p_message_en: options.messageEn || null,
+      p_expected_end_at: options.expectedEndAt || null,
+      p_auto_disable: autoDisable
     });
 
     if (error) {

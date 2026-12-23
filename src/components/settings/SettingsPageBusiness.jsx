@@ -107,6 +107,8 @@ const SettingsPageBusiness = () => {
   const [maintenanceEnabled, setMaintenanceEnabled] = useState(false);
   const [maintenanceMessageEs, setMaintenanceMessageEs] = useState('');
   const [maintenanceMessageEn, setMaintenanceMessageEn] = useState('');
+  const [maintenanceExpectedEndAt, setMaintenanceExpectedEndAt] = useState('');
+  const [maintenanceAutoDisable, setMaintenanceAutoDisable] = useState(true);
   const [savingMaintenance, setSavingMaintenance] = useState(false);
 
   // Confirmation modals
@@ -140,6 +142,8 @@ const SettingsPageBusiness = () => {
         setMaintenanceEnabled(maintenance?.is_enabled === true);
         setMaintenanceMessageEs(maintenance?.message_es || '');
         setMaintenanceMessageEn(maintenance?.message_en || '');
+        setMaintenanceExpectedEndAt(maintenance?.expected_end_at || '');
+        setMaintenanceAutoDisable(maintenance?.auto_disable !== false);
       } catch (error) {
         console.error('Failed to load business settings:', error);
         toast({
@@ -281,22 +285,35 @@ const SettingsPageBusiness = () => {
     try {
       await setMaintenanceMode(newEnabled, {
         messageEs: maintenanceMessageEs,
-        messageEn: maintenanceMessageEn
+        messageEn: maintenanceMessageEn,
+        expectedEndAt: maintenanceExpectedEndAt ? new Date(maintenanceExpectedEndAt) : null,
+        autoDisable: maintenanceAutoDisable && !!maintenanceExpectedEndAt
       });
 
       setMaintenanceEnabled(newEnabled);
+
+      let description;
+      if (newEnabled) {
+        if (maintenanceExpectedEndAt && maintenanceAutoDisable) {
+          description = language === 'es'
+            ? `Se restaurará automáticamente el ${formatDate(maintenanceExpectedEndAt)}`
+            : `Will auto-restore on ${formatDate(maintenanceExpectedEndAt)}`;
+        } else {
+          description = language === 'es'
+            ? 'Los usuarios verán la página de mantenimiento'
+            : 'Users will see the maintenance page';
+        }
+      } else {
+        description = language === 'es'
+          ? 'El sitio está disponible nuevamente'
+          : 'The site is available again';
+      }
 
       toast({
         title: newEnabled
           ? (language === 'es' ? 'Modo Mantenimiento Activado' : 'Maintenance Mode Enabled')
           : (language === 'es' ? 'Sitio Restaurado' : 'Site Restored'),
-        description: newEnabled
-          ? (language === 'es'
-              ? 'Los usuarios verán la página de mantenimiento'
-              : 'Users will see the maintenance page')
-          : (language === 'es'
-              ? 'El sitio está disponible nuevamente'
-              : 'The site is available again')
+        description
       });
     } catch (error) {
       console.error('Failed to update maintenance mode:', error);
@@ -772,6 +789,44 @@ const SettingsPageBusiness = () => {
                 placeholder="We are making improvements..."
               />
             </div>
+          </div>
+
+          {/* Scheduled End Time */}
+          <div className="space-y-3">
+            <label className="block text-sm font-medium text-gray-700 flex items-center gap-2">
+              <Calendar className="w-4 h-4" />
+              {language === 'es' ? 'Restauración programada (opcional)' : 'Scheduled restore (optional)'}
+            </label>
+            <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <input
+                type="datetime-local"
+                value={maintenanceExpectedEndAt}
+                onChange={(e) => setMaintenanceExpectedEndAt(e.target.value)}
+                className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              />
+              {maintenanceExpectedEndAt && (
+                <label className="flex items-center gap-2 cursor-pointer bg-green-50 px-4 py-2 rounded-lg border border-green-200">
+                  <input
+                    type="checkbox"
+                    checked={maintenanceAutoDisable}
+                    onChange={(e) => setMaintenanceAutoDisable(e.target.checked)}
+                    className="w-5 h-5 text-green-600 rounded focus:ring-green-500"
+                  />
+                  <span className="text-sm text-green-800 font-medium">
+                    {language === 'es' ? 'Restaurar automáticamente' : 'Auto-restore'}
+                  </span>
+                </label>
+              )}
+            </div>
+            <p className="text-xs text-gray-500">
+              {maintenanceExpectedEndAt && maintenanceAutoDisable
+                ? (language === 'es'
+                    ? '✓ El sitio se restaurará automáticamente en la fecha/hora indicada'
+                    : '✓ Site will automatically restore at the specified date/time')
+                : (language === 'es'
+                    ? 'Si no se establece fecha o no activa auto-restaurar, deberá restaurar manualmente'
+                    : 'If no date set or auto-restore disabled, you must restore manually')}
+            </p>
           </div>
 
           {/* Save Messages Button */}

@@ -28,7 +28,9 @@ CREATE POLICY system_config_write_super_admin ON public.system_config
 CREATE OR REPLACE FUNCTION public.set_maintenance_mode(
   p_is_enabled boolean,
   p_message_es text DEFAULT NULL,
-  p_message_en text DEFAULT NULL
+  p_message_en text DEFAULT NULL,
+  p_expected_end_at timestamptz DEFAULT NULL,
+  p_auto_disable boolean DEFAULT false
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -51,7 +53,9 @@ BEGIN
       'message_en', COALESCE(p_message_en, 'We are making improvements. We will be back soon.'),
       'enabled_by', CASE WHEN p_is_enabled THEN auth.uid() ELSE NULL END,
       'enabled_at', CASE WHEN p_is_enabled THEN now() ELSE NULL END,
-      'disabled_at', CASE WHEN NOT p_is_enabled THEN now() ELSE NULL END
+      'disabled_at', CASE WHEN NOT p_is_enabled THEN now() ELSE NULL END,
+      'expected_end_at', CASE WHEN p_is_enabled THEN p_expected_end_at ELSE NULL END,
+      'auto_disable', CASE WHEN p_is_enabled THEN COALESCE(p_auto_disable, false) ELSE false END
     )
   )
   ON CONFLICT (key)
@@ -62,7 +66,9 @@ BEGIN
       'message_en', COALESCE(p_message_en, system_config.value_json->>'message_en', 'We are making improvements. We will be back soon.'),
       'enabled_by', CASE WHEN p_is_enabled THEN auth.uid() ELSE NULL END,
       'enabled_at', CASE WHEN p_is_enabled THEN now() ELSE system_config.value_json->'enabled_at' END,
-      'disabled_at', CASE WHEN NOT p_is_enabled THEN now() ELSE NULL END
+      'disabled_at', CASE WHEN NOT p_is_enabled THEN now() ELSE NULL END,
+      'expected_end_at', CASE WHEN p_is_enabled THEN p_expected_end_at ELSE NULL END,
+      'auto_disable', CASE WHEN p_is_enabled THEN COALESCE(p_auto_disable, false) ELSE false END
     ),
     updated_at = now()
   RETURNING value_json INTO v_result;
@@ -71,8 +77,8 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.set_maintenance_mode(boolean, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.set_maintenance_mode(boolean, text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.set_maintenance_mode(boolean, text, text, timestamptz, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_maintenance_mode(boolean, text, text, timestamptz, boolean) TO authenticated;
 
 COMMENT ON FUNCTION public.set_maintenance_mode IS 'Enable/disable site maintenance mode. Super_admin only.';
 
