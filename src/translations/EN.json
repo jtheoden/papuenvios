@@ -790,6 +790,7 @@
       "error": "The combos could not be activated"
     },
     "combosSwitchedOff": "Combos containing this product were switched off automatically:",
+    "combosRepriced": "The price of the combos containing this product was updated:",
     "title": "Platform Management",
     "subtitle": "Manage products, categories, combos and more.",
     "adminDataPending": "Admin data is still loading. Try again in a few seconds.",

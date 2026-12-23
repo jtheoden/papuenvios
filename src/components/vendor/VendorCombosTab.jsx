@@ -100,13 +100,14 @@ const VendorCombosTab = ({
   }, [exchangeRates]);
 
   // Compare a combo price against its products bought separately (display currency)
-  const evaluateCombo = useCallback((combo) => evaluateComboPricing({
+  const evaluateCombo = useCallback((combo, { useStoredBase = false } = {}) => evaluateComboPricing({
     combo,
     products,
     convert: convertPrice,
     baseCurrencyId,
     selectedCurrencyId: selectedCurrency || baseCurrencyId,
-    defaultProfitMargin: financialSettings.comboProfit
+    defaultProfitMargin: financialSettings.comboProfit,
+    useStoredBase
   }), [products, convertPrice, baseCurrencyId, selectedCurrency, financialSettings.comboProfit]);
 
   const comboFormEvaluation = useMemo(() => {
@@ -453,7 +454,8 @@ const VendorCombosTab = ({
     }
   };
 
-  const getComboCalculatedPrices = (combo) => {
+  // Saved combos are shown at their stored price (what the customer pays); the open form keeps pricing from its components.
+  const getComboCalculatedPrices = (combo, { useStoredBase = false } = {}) => {
     if (!combo) return { base: 0, final: 0 };
 
     const prices = computeComboPricing({
@@ -462,7 +464,8 @@ const VendorCombosTab = ({
       convert: convertPrice,
       selectedCurrencyId: selectedCurrency || baseCurrencyId,
       baseCurrencyId,
-      defaultProfitMargin: financialSettings.comboProfit
+      defaultProfitMargin: financialSettings.comboProfit,
+      useStoredBase
     });
 
     return {
@@ -896,10 +899,10 @@ const VendorCombosTab = ({
 
           const stockIssues = checkComboStockIssues(c, products, language);
           const isDeactivated = c.is_active === false || stockIssues.length > 0;
-          const prices = getComboCalculatedPrices(c);
+          const prices = getComboCalculatedPrices(c, { useStoredBase: true });
           const isConfirming = confirmingDeleteId === c.id;
           const isProcessing = processingComboId === c.id;
-          const priceEvaluation = evaluateCombo(c);
+          const priceEvaluation = evaluateCombo(c, { useStoredBase: true });
 
           return (
             <div

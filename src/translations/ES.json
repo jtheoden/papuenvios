@@ -798,6 +798,7 @@
       "error": "No se pudieron activar los combos"
     },
     "combosSwitchedOff": "Se desactivaron automáticamente combos que contienen este producto:",
+    "combosRepriced": "Se actualizó el precio de los combos que contienen este producto:",
     "title": "Gestión de la Plataforma",
     "subtitle": "Gestiona productos, categorías, combos y más.",
     "adminDataPending": "Los datos de administración aún se están cargando. Inténtalo de nuevo en unos segundos.",

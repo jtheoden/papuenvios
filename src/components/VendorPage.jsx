@@ -119,6 +119,7 @@ const VendorPage = () => {
                 financialSettings={financialSettings}
                 onSelectedCurrencyChange={setSelectedCurrency}
                 onProductsRefresh={refreshProducts}
+                onCombosRefresh={refreshCombos}
               />
             )
           },
