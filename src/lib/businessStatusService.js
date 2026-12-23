@@ -22,6 +22,10 @@ const CACHE_TTL = 30000; // 30 seconds
 let globalPricingCache = null;
 let globalPricingCacheTime = 0;
 
+// Cache for maintenance mode
+let maintenanceModeCache = null;
+let maintenanceModeCacheTime = 0;
+
 /**
  * Get current business status
  * Automatically reopens if expected_reopen_at has passed and auto_reopen is true
@@ -385,6 +389,129 @@ export const subscribeToGlobalPricing = (callback) => {
         // Clear cache and notify
         globalPricingCache = payload.new?.value_json;
         globalPricingCacheTime = Date.now();
+        callback(payload.new?.value_json);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+// ============================================================================
+// MAINTENANCE MODE
+// ============================================================================
+
+/**
+ * Get maintenance mode status
+ * @returns {Promise<Object>} Maintenance mode config
+ */
+export const getMaintenanceMode = async () => {
+  try {
+    if (maintenanceModeCache && Date.now() - maintenanceModeCacheTime < CACHE_TTL) {
+      return maintenanceModeCache;
+    }
+
+    const { data, error } = await supabase
+      .from('system_config')
+      .select('value_json')
+      .eq('key', 'maintenance_mode')
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') {
+        return {
+          is_enabled: false,
+          message_es: 'Estamos realizando mejoras. Volveremos pronto.',
+          message_en: 'We are making improvements. We will be back soon.',
+          enabled_by: null,
+          enabled_at: null
+        };
+      }
+      throw parseSupabaseError(error);
+    }
+
+    maintenanceModeCache = data?.value_json || { is_enabled: false };
+    maintenanceModeCacheTime = Date.now();
+
+    return maintenanceModeCache;
+  } catch (error) {
+    if (error.code) throw error;
+    const appError = handleError(error, ERROR_CODES.DB_ERROR, { operation: 'getMaintenanceMode' });
+    logError(appError, { operation: 'getMaintenanceMode' });
+    throw appError;
+  }
+};
+
+/**
+ * Check if maintenance mode is enabled
+ * @returns {Promise<boolean>} True if maintenance mode is enabled
+ */
+export const isMaintenanceModeEnabled = async () => {
+  try {
+    const status = await getMaintenanceMode();
+    return status?.is_enabled === true;
+  } catch (error) {
+    logError(error, { operation: 'isMaintenanceModeEnabled' });
+    return false;
+  }
+};
+
+/**
+ * Set maintenance mode (SUPER_ADMIN ONLY)
+ * @param {boolean} isEnabled - Whether maintenance mode is enabled
+ * @param {Object} options - Additional options
+ * @param {string} [options.messageEs] - Spanish message
+ * @param {string} [options.messageEn] - English message
+ * @returns {Promise<Object>} Updated maintenance config
+ */
+export const setMaintenanceMode = async (isEnabled, options = {}) => {
+  try {
+    const { data, error } = await supabase.rpc('set_maintenance_mode', {
+      p_is_enabled: isEnabled,
+      p_message_es: options.messageEs || null,
+      p_message_en: options.messageEn || null
+    });
+
+    if (error) {
+      throw parseSupabaseError(error);
+    }
+
+    maintenanceModeCache = null;
+    maintenanceModeCacheTime = 0;
+
+    return data;
+  } catch (error) {
+    if (error.code) throw error;
+    const appError = handleError(error, ERROR_CODES.DB_ERROR, {
+      operation: 'setMaintenanceMode',
+      isEnabled
+    });
+    logError(appError, { operation: 'setMaintenanceMode', isEnabled });
+    throw appError;
+  }
+};
+
+/**
+ * Subscribe to maintenance mode changes (realtime)
+ * @param {Function} callback - Called when maintenance mode changes
+ * @returns {Function} Unsubscribe function
+ */
+export const subscribeToMaintenanceMode = (callback) => {
+  const channel = supabase
+    .channel('maintenance-mode-changes')
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'system_config',
+        filter: "key=eq.maintenance_mode"
+      },
+      (payload) => {
+        maintenanceModeCache = payload.new?.value_json;
+        maintenanceModeCacheTime = Date.now();
         callback(payload.new?.value_json);
       }
     )

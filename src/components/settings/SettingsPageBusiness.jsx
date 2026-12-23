@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Store, Power, DollarSign, Clock, Calendar,
-  AlertTriangle, Check, X, History, TrendingUp
+  AlertTriangle, Check, X, History, TrendingUp, Wrench
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -18,8 +18,11 @@ import {
   setBusinessStatus,
   getGlobalPricing,
   setGlobalPriceMultiplier,
+  getMaintenanceMode,
+  setMaintenanceMode,
   subscribeToBusinessStatus,
-  subscribeToGlobalPricing
+  subscribeToGlobalPricing,
+  subscribeToMaintenanceMode
 } from '@/lib/businessStatusService';
 
 /**
@@ -99,17 +102,26 @@ const SettingsPageBusiness = () => {
   const [appliesToCombos, setAppliesToCombos] = useState(true);
   const [savingPricing, setSavingPricing] = useState(false);
 
+  // Maintenance mode state
+  const [maintenanceMode, setMaintenanceModeState] = useState(null);
+  const [maintenanceEnabled, setMaintenanceEnabled] = useState(false);
+  const [maintenanceMessageEs, setMaintenanceMessageEs] = useState('');
+  const [maintenanceMessageEn, setMaintenanceMessageEn] = useState('');
+  const [savingMaintenance, setSavingMaintenance] = useState(false);
+
   // Confirmation modals
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmPricing, setConfirmPricing] = useState(false);
+  const [confirmMaintenance, setConfirmMaintenance] = useState(false);
 
   // Load initial data
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [status, pricing] = await Promise.all([
+        const [status, pricing, maintenance] = await Promise.all([
           getBusinessStatus(),
-          getGlobalPricing()
+          getGlobalPricing(),
+          getMaintenanceMode()
         ]);
 
         setBusinessStatusState(status);
@@ -123,6 +135,11 @@ const SettingsPageBusiness = () => {
         setPriceMultiplier(pricing?.price_multiplier || 1.0);
         setAppliesToOrders(pricing?.applies_to_orders !== false);
         setAppliesToCombos(pricing?.applies_to_combos !== false);
+
+        setMaintenanceModeState(maintenance);
+        setMaintenanceEnabled(maintenance?.is_enabled === true);
+        setMaintenanceMessageEs(maintenance?.message_es || '');
+        setMaintenanceMessageEn(maintenance?.message_en || '');
       } catch (error) {
         console.error('Failed to load business settings:', error);
         toast({
@@ -142,10 +159,15 @@ const SettingsPageBusiness = () => {
     // Subscribe to realtime changes
     const unsubStatus = subscribeToBusinessStatus(setBusinessStatusState);
     const unsubPricing = subscribeToGlobalPricing(setGlobalPricingState);
+    const unsubMaintenance = subscribeToMaintenanceMode((newStatus) => {
+      setMaintenanceModeState(newStatus);
+      setMaintenanceEnabled(newStatus?.is_enabled === true);
+    });
 
     return () => {
       unsubStatus();
       unsubPricing();
+      unsubMaintenance();
     };
   }, [language]);
 
@@ -242,6 +264,51 @@ const SettingsPageBusiness = () => {
       });
     } finally {
       setSavingPricing(false);
+    }
+  };
+
+  // Handle maintenance mode toggle
+  const handleToggleMaintenance = async () => {
+    if (!maintenanceEnabled) {
+      setConfirmMaintenance(true);
+    } else {
+      await saveMaintenanceMode(false);
+    }
+  };
+
+  const saveMaintenanceMode = async (newEnabled) => {
+    setSavingMaintenance(true);
+    try {
+      await setMaintenanceMode(newEnabled, {
+        messageEs: maintenanceMessageEs,
+        messageEn: maintenanceMessageEn
+      });
+
+      setMaintenanceEnabled(newEnabled);
+
+      toast({
+        title: newEnabled
+          ? (language === 'es' ? 'Modo Mantenimiento Activado' : 'Maintenance Mode Enabled')
+          : (language === 'es' ? 'Sitio Restaurado' : 'Site Restored'),
+        description: newEnabled
+          ? (language === 'es'
+              ? 'Los usuarios verán la página de mantenimiento'
+              : 'Users will see the maintenance page')
+          : (language === 'es'
+              ? 'El sitio está disponible nuevamente'
+              : 'The site is available again')
+      });
+    } catch (error) {
+      console.error('Failed to update maintenance mode:', error);
+      toast({
+        title: 'Error',
+        description: error.message || (language === 'es'
+          ? 'Error al actualizar modo mantenimiento'
+          : 'Failed to update maintenance mode'),
+        variant: 'destructive'
+      });
+    } finally {
+      setSavingMaintenance(false);
     }
   };
 
@@ -602,6 +669,137 @@ const SettingsPageBusiness = () => {
         </div>
       </motion.div>
 
+      {/* Maintenance Mode Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden"
+      >
+        <div className="bg-gradient-to-r from-orange-600 to-red-600 p-6 text-white">
+          <div className="flex items-center gap-3">
+            <Wrench className="w-8 h-8" />
+            <div>
+              <h2 className="text-2xl font-bold">
+                {language === 'es' ? 'Modo Mantenimiento' : 'Maintenance Mode'}
+              </h2>
+              <p className="text-orange-100 text-sm">
+                {language === 'es'
+                  ? 'Poner el sitio completo en mantenimiento'
+                  : 'Put the entire site under maintenance'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-6">
+          {/* Current Status */}
+          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+            <div className="flex items-center gap-3">
+              <div className={`p-2 rounded-full ${maintenanceEnabled ? 'bg-orange-100' : 'bg-green-100'}`}>
+                <Wrench className={`w-6 h-6 ${maintenanceEnabled ? 'text-orange-600' : 'text-green-600'}`} />
+              </div>
+              <div>
+                <p className="font-semibold text-lg">
+                  {maintenanceEnabled
+                    ? (language === 'es' ? 'Sitio en Mantenimiento' : 'Site Under Maintenance')
+                    : (language === 'es' ? 'Sitio Operativo' : 'Site Operational')}
+                </p>
+                <p className="text-sm text-gray-500">
+                  {maintenanceEnabled
+                    ? (language === 'es' ? 'Solo super_admin puede acceder' : 'Only super_admin can access')
+                    : (language === 'es' ? 'Todos los usuarios pueden acceder' : 'All users can access')}
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={handleToggleMaintenance}
+              disabled={savingMaintenance}
+              className={maintenanceEnabled
+                ? 'bg-green-500 hover:bg-green-600 text-white'
+                : 'bg-orange-500 hover:bg-orange-600 text-white'}
+            >
+              {savingMaintenance ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-white" />
+              ) : maintenanceEnabled ? (
+                <>{language === 'es' ? 'Restaurar Sitio' : 'Restore Site'}</>
+              ) : (
+                <>{language === 'es' ? 'Activar Mantenimiento' : 'Enable Maintenance'}</>
+              )}
+            </Button>
+          </div>
+
+          {/* Warning Box */}
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-red-800">
+                <p className="font-medium mb-1">
+                  {language === 'es' ? 'Advertencia' : 'Warning'}
+                </p>
+                <p>
+                  {language === 'es'
+                    ? 'El modo mantenimiento bloquea TODO el sitio para todos los usuarios excepto super_admin. Úsalo solo cuando necesites hacer cambios críticos.'
+                    : 'Maintenance mode blocks the ENTIRE site for all users except super_admin. Use it only when you need to make critical changes.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Maintenance Messages */}
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {language === 'es' ? 'Mensaje (Español)' : 'Message (Spanish)'}
+              </label>
+              <textarea
+                value={maintenanceMessageEs}
+                onChange={(e) => setMaintenanceMessageEs(e.target.value)}
+                rows={3}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="Estamos realizando mejoras..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {language === 'es' ? 'Mensaje (Inglés)' : 'Message (English)'}
+              </label>
+              <textarea
+                value={maintenanceMessageEn}
+                onChange={(e) => setMaintenanceMessageEn(e.target.value)}
+                rows={3}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="We are making improvements..."
+              />
+            </div>
+          </div>
+
+          {/* Save Messages Button */}
+          {maintenanceEnabled && (
+            <Button
+              onClick={() => saveMaintenanceMode(true)}
+              disabled={savingMaintenance}
+              className="bg-orange-600 hover:bg-orange-700 text-white"
+            >
+              {savingMaintenance ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-white mr-2" />
+              ) : (
+                <Check className="w-4 h-4 mr-2" />
+              )}
+              {language === 'es' ? 'Guardar Mensajes' : 'Save Messages'}
+            </Button>
+          )}
+
+          {/* Last enabled info */}
+          {maintenanceMode?.enabled_at && maintenanceEnabled && (
+            <div className="text-sm text-gray-500 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              {language === 'es' ? 'Activado:' : 'Enabled:'} {formatDate(maintenanceMode.enabled_at)}
+            </div>
+          )}
+        </div>
+      </motion.div>
+
       {/* Confirmation Modals */}
       <ConfirmModal
         isOpen={confirmClose}
@@ -623,6 +821,17 @@ const SettingsPageBusiness = () => {
           ? `Todos los precios de productos en pedidos serán multiplicados por ${priceMultiplier}x. Este cambio es inmediato.`
           : `All product prices in orders will be multiplied by ${priceMultiplier}x. This change is immediate.`}
         variant="warning"
+      />
+
+      <ConfirmModal
+        isOpen={confirmMaintenance}
+        onClose={() => setConfirmMaintenance(false)}
+        onConfirm={() => saveMaintenanceMode(true)}
+        title={language === 'es' ? '¿Activar modo mantenimiento?' : 'Enable maintenance mode?'}
+        message={language === 'es'
+          ? 'El sitio completo quedará bloqueado para todos los usuarios excepto super_admin. Los usuarios verán una página de mantenimiento.'
+          : 'The entire site will be blocked for all users except super_admin. Users will see a maintenance page.'}
+        variant="danger"
       />
     </div>
   );

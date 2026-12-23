@@ -23,7 +23,9 @@ import PrivacyPage from '@/components/PrivacyPage';
 import TermsPage from '@/components/TermsPage';
 import Footer from '@/components/Footer';
 import BusinessClosedBanner from '@/components/BusinessClosedBanner';
+import MaintenancePage from '@/components/MaintenancePage';
 import { withProtectedRoute } from '@/components/withProtectedRoute';
+import { getMaintenanceMode, subscribeToMaintenanceMode } from '@/lib/businessStatusService';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { BusinessProvider, useBusiness } from '@/contexts/BusinessContext';
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -100,9 +102,25 @@ const PageAnalyticsTracker = ({ currentPage }) => {
   return null;
 };
 
+const MaintenanceGate = ({ maintenanceMode, maintenanceLoading, children }) => {
+  const { isSuperAdmin, loading: authLoading } = useAuth();
+
+  if (maintenanceLoading || authLoading) {
+    return children;
+  }
+
+  if (maintenanceMode?.is_enabled && !isSuperAdmin) {
+    return <MaintenancePage />;
+  }
+
+  return children;
+};
+
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
   const [detailParams, setDetailParams] = useState({ itemId: null, itemType: null });
+  const [maintenanceMode, setMaintenanceMode] = useState(null);
+  const [maintenanceLoading, setMaintenanceLoading] = useState(true);
 
   // Create protected routes inside App to ensure they have access to context providers
   // This prevents HMR issues where context might not be available
@@ -166,6 +184,28 @@ function App() {
         window.__papuDiagnosticsReport = report;
       });
     }
+  }, []);
+
+  // Check and subscribe to maintenance mode
+  useEffect(() => {
+    const checkMaintenance = async () => {
+      try {
+        const status = await getMaintenanceMode();
+        setMaintenanceMode(status);
+      } catch (error) {
+        console.error('Failed to check maintenance mode:', error);
+      } finally {
+        setMaintenanceLoading(false);
+      }
+    };
+
+    checkMaintenance();
+
+    const unsubscribe = subscribeToMaintenanceMode((newStatus) => {
+      setMaintenanceMode(newStatus);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const handleNavigate = (page, params = {}) => {
@@ -244,6 +284,7 @@ function App() {
                   <PageAnalyticsTracker currentPage={currentPage} />
 
                 <StartupGate>
+                  <MaintenanceGate maintenanceMode={maintenanceMode} maintenanceLoading={maintenanceLoading}>
                     <motion.div
                       key="main"
                       initial={{ opacity: 0 }}
@@ -274,6 +315,7 @@ function App() {
                       </main>
                       {currentPage !== 'auth/callback' && <Footer onNavigate={handleNavigate} showNotice={shouldShowFooterNotice(currentPage)} />}
                     </motion.div>
+                  </MaintenanceGate>
                 </StartupGate>
 
                 <ConsentBanner suppressed={!shouldShowFooterNotice(currentPage)} onNavigate={handleNavigate} />
