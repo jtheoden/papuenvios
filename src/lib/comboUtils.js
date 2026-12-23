@@ -123,6 +123,7 @@ export const calculateComboPrices = (
  * @param {string} params.selectedCurrencyId - Target currency UUID
  * @param {string} params.baseCurrencyId - Base currency UUID
  * @param {number} [params.defaultProfitMargin=0] - Default combo margin when absent
+ * @param {boolean} [params.useStoredBase=false] - Price a saved combo from its stored base total, not from its components
  * @returns {{ basePrice: number, finalPrice: number }}
  */
 export const computeComboPricing = ({
@@ -131,7 +132,8 @@ export const computeComboPricing = ({
   convert,
   selectedCurrencyId,
   baseCurrencyId,
-  defaultProfitMargin = 0
+  defaultProfitMargin = 0,
+  useStoredBase = false
 }) => {
   if (!combo) return { basePrice: 0, finalPrice: 0 };
 
@@ -163,7 +165,11 @@ export const computeComboPricing = ({
 
   if (hasUnconvertibleComponent) return { basePrice: NaN, finalPrice: NaN };
 
-  const baseTotal = computedBaseTotal > 0 ? computedBaseTotal : storedBaseTotal;
+  // A saved combo is sold at its stored total (the DB keeps it in step with its products); only a form being edited
+  // must price from the components on screen, so the stored value is opt-in.
+  const baseTotal = useStoredBase && storedBaseTotal > 0
+    ? storedBaseTotal
+    : (computedBaseTotal > 0 ? computedBaseTotal : storedBaseTotal);
   const baseInSelected = convert && selectedCurrencyId && baseCurrencyId && selectedCurrencyId !== baseCurrencyId
     ? convert(baseTotal, baseCurrencyId, selectedCurrencyId)
     : baseTotal;
@@ -171,6 +177,11 @@ export const computeComboPricing = ({
   if (!Number.isFinite(baseInSelected)) return { basePrice: NaN, finalPrice: NaN };
 
   const roundedBase = Math.round((baseInSelected || 0) * 100) / 100;
+  // In the base currency the DB already holds the exact price the customer pays (its half-up rounding can differ by a cent from JS).
+  const storedFinal = parseFloat(combo.finalPrice ?? combo.final_price ?? 0) || 0;
+  if (useStoredBase && storedBaseTotal > 0 && storedFinal > 0 && (!selectedCurrencyId || selectedCurrencyId === baseCurrencyId)) {
+    return { basePrice: roundedBase, finalPrice: storedFinal };
+  }
   const finalPrice = Math.round(roundedBase * (1 + profitMargin / 100) * 100) / 100;
 
   return { basePrice: roundedBase, finalPrice };
@@ -191,6 +202,7 @@ const PRICE_TOLERANCE = 0.005;
  * @param {string} params.baseCurrencyId - Base currency UUID
  * @param {string} [params.selectedCurrencyId] - Currency to express the result in (defaults to base)
  * @param {number} [params.defaultProfitMargin=0] - Combo margin when absent
+ * @param {boolean} [params.useStoredBase=false] - Evaluate a saved combo at its stored price (see computeComboPricing)
  * @returns {{ comboPrice: number, individualTotal: number, difference: number,
  *   savingsPercent: number, isMoreExpensive: boolean, maxMarginWithoutLoss: number }}
  *   difference = individualTotal - comboPrice (negative => combo is more expensive).
@@ -201,7 +213,8 @@ export const evaluateComboPricing = ({
   convert,
   baseCurrencyId,
   selectedCurrencyId,
-  defaultProfitMargin = 0
+  defaultProfitMargin = 0,
+  useStoredBase = false
 }) => {
   const neutral = {
     comboPrice: 0,
@@ -221,7 +234,8 @@ export const evaluateComboPricing = ({
     convert,
     selectedCurrencyId: targetCurrencyId,
     baseCurrencyId,
-    defaultProfitMargin
+    defaultProfitMargin,
+    useStoredBase
   });
 
   let individualTotal = 0;

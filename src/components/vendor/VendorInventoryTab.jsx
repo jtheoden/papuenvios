@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/use-toast';
 import { validateAndProcessImage } from '@/lib/imageUtils';
 import { isImageUploadError, getImageUploadMessageKey } from '@/lib/imageStorage';
 import { isStockBelowReservedError } from '@/lib/stockErrors';
-import { countCombosDeactivatedByProduct, createProduct, deleteProduct, setProductActiveState, updateProduct as updateProductDB } from '@/lib/productService';
+import { countCombosContainingProduct, countCombosDeactivatedByProduct, createProduct, deleteProduct, setProductActiveState, updateProduct as updateProductDB } from '@/lib/productService';
 import { bulkDeleteProducts, previewBulkDeleteProducts } from '@/lib/bulkDeleteService';
 import { isAlreadyDeletedError, shouldRefreshAfterBulkDelete } from '@/lib/deleteOutcomePure';
 import { getPrimaryButtonStyle } from '@/lib/styleUtils';
@@ -40,7 +40,8 @@ const VendorInventoryTab = ({
   exchangeRates,
   financialSettings,
   onSelectedCurrencyChange,
-  onProductsRefresh
+  onProductsRefresh,
+  onCombosRefresh
 }) => {
   const { t, language } = useLanguage();
   const { user, isSuperAdmin } = useAuth();
@@ -565,7 +566,14 @@ const VendorInventoryTab = ({
           sku: productData.sku,
           imageUpdated: Boolean(productData.image)
         });
-        toast({ title: t('vendor.productUpdated') });
+        // The database moved every combo containing this product by the price difference: tell the admin how many.
+        // A currency change is not propagated, so it is not announced either: compare what is actually saved.
+        const priceMoved = productData.basePrice !== undefined && productData.base_currency_id === productForm.origCurrencyId;
+        const repricedCombos = priceMoved ? await countCombosContainingProduct(productForm.id) : 0;
+        toast({
+          title: t('vendor.productUpdated'),
+          description: repricedCombos > 0 ? `${t('vendor.combosRepriced')} ${repricedCombos}` : undefined
+        });
       } else {
         const createdProduct = await createProduct(productData);
         await logProductActivity('product_created', createdProduct?.id || productData.slug || productData.name_es, `Product ${productData.name_es} created`, {
@@ -585,6 +593,8 @@ const VendorInventoryTab = ({
       }
 
       await onProductsRefresh(true);
+      // Combos are repriced in the database when a product price changes: reload them so the Combos tab is current.
+      await onCombosRefresh?.(true);
       closeProductForm();
       setProductImagePreview(null);
     } catch (error) {

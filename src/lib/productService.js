@@ -260,6 +260,23 @@ export const countCombosDeactivatedByProduct = async (productId) => {
   return count || 0;
 };
 
+/**
+ * How many combos contain this product (right after changing its price they were repriced by the database).
+ * Returns 0 when the count cannot be read: it is informational only.
+ */
+export const countCombosContainingProduct = async (productId) => {
+  const { data, error } = await supabase
+    .from('combo_items')
+    .select('combo_id')
+    .eq('product_id', productId);
+  if (error) {
+    logError(parseSupabaseError(error), { operation: 'countCombosContainingProduct', productId });
+    return 0;
+  }
+  // A product listed twice in one combo is still one combo
+  return new Set((data || []).map((row) => row.combo_id)).size;
+};
+
 export const setProductActiveState = withCatalogInvalidation(async (productId, isActive) => {
   try {
     if (!productId) {
