@@ -147,16 +147,6 @@ const CartPage = ({ onNavigate }) => {
   const pricingPending = Boolean(currenciesLoading) || !baseCurrencyId;
   const showInvalidItems = cartLines.hasInvalidLines && !pricingPending;
 
-  // Calculate subtotal - memoized to avoid recalculation on every render
-  // Applies global price multiplier set by super_admin
-  const subtotal = useMemo(() => {
-    const baseSubtotal = cart.reduce((acc, item) => {
-      return acc + getItemPrice(item) * item.quantity;
-    }, 0);
-    // Apply global price multiplier (e.g., 1.1 = 10% increase)
-    return baseSubtotal * globalPriceMultiplier;
-  }, [cart, getItemPrice, globalPriceMultiplier]);
-
   // Calculate discount amount and final total (category + offers)
   const orderTotals = useMemo(() => calculateOrderTotal({
     subtotal,
