@@ -1687,47 +1687,315 @@
       "whatsapp": "Número de WhatsApp para Notificaciones",
       "adminEmail": "Email de Administración para Notificaciones"
     },
-    "business": {
-      "title": "Estado del Negocio",
-      "subtitle": "Controla si los clientes pueden realizar pedidos",
-      "open": "Negocio Abierto",
-      "closed": "Negocio Cerrado",
-      "openDescription": "Los clientes pueden realizar pedidos",
-      "closedDescription": "Los pedidos están pausados",
-      "openBusiness": "Abrir Negocio",
-      "closeBusiness": "Cerrar Negocio",
-      "closedMessageEs": "Mensaje de cierre (Español)",
-      "closedMessageEn": "Mensaje de cierre (Inglés)",
-      "expectedReopen": "Reapertura esperada (opcional)",
-      "lastClosed": "Último cierre",
-      "confirmClose": "¿Cerrar el negocio?",
-      "confirmCloseMessage": "Los clientes verán un mensaje de cierre y no podrán realizar nuevos pedidos hasta que vuelvas a abrir.",
-      "businessOpened": "¡Negocio Abierto!",
-      "businessOpenedMessage": "Los clientes pueden realizar pedidos nuevamente",
-      "businessClosed": "Negocio Cerrado",
-      "businessClosedMessage": "Los clientes verán el mensaje de cierre",
-      "saveMessages": "Guardar Mensajes",
-      "globalPricing": "Precios Globales",
-      "globalPricingSubtitle": "Multiplicador que afecta todos los precios de productos en pedidos",
-      "currentMultiplier": "Multiplicador Actual",
-      "noAdjustment": "Sin ajuste de precios",
-      "priceIncrease": "Aumento del {percent}%",
-      "priceDiscount": "Descuento del {percent}%",
-      "newMultiplier": "Nuevo multiplicador",
-      "multiplierExample": "Ejemplo: 1.1 = +10%, 0.9 = -10%, 1.0 = sin cambio",
-      "applyToOrders": "Aplicar a Pedidos",
-      "applyToCombos": "Aplicar a Combos",
-      "importantNote": "Nota importante",
-      "multiplierNote": "Este multiplicador afecta los precios de productos en pedidos. Las remesas usan sus propias tasas de cambio y no son afectadas.",
-      "savePricing": "Guardar Precios",
-      "confirmPricing": "¿Actualizar precios?",
-      "confirmPricingMessage": "Todos los precios de productos en pedidos serán multiplicados por {multiplier}x. Este cambio es inmediato.",
-      "pricingUpdated": "Precios Actualizados",
-      "changeHistory": "Historial de cambios",
-      "restrictedAccess": "Acceso Restringido",
-      "superAdminOnly": "Solo los Super Administradores pueden acceder a esta configuración."
+    "content": {
+      "homeFeatures": "Funcionalidades de la Página Principal",
+      "homeFeaturesHint": "Configura las tarjetas de funcionalidades que aparecen en la página de inicio",
+      "addFeature": "Agregar Funcionalidad",
+      "featureTitle": "Título",
+      "featureDescription": "Descripción",
+      "featureIcon": "Ícono",
+      "featureNavigateTo": "Navegar a",
+      "featureAdminOnly": "Solo administradores",
+      "featureActive": "Activa",
+      "featureInactive": "Inactiva",
+      "featureRemoved": "Funcionalidad eliminada",
+      "confirmDeleteFeature": "¿Eliminar esta funcionalidad?",
+      "navDashboard": "Panel de Control",
+      "navAdmin": "Administración",
+      "navVendor": "Vendedor",
+      "navCart": "Carrito",
+      "featureSaved": "Funcionalidades guardadas",
+      "publications": "Publicaciones y Guías",
+      "publicationsHint": "Crea artículos con texto, imágenes y videos para guiar a los usuarios",
+      "addPublication": "Agregar Publicación",
+      "pubTitle": "Título",
+      "pubContent": "Contenido",
+      "pubCoverImage": "Imagen de portada",
+      "pubVideoUrl": "URL del video (YouTube/Vimeo)",
+      "pubCategory": "Categoría",
+      "pubSaved": "Publicaciones guardadas",
+      "pubRemoved": "Publicación eliminada",
+      "pubSaveFailed": "No se pudieron guardar {n} publicación(es). Revise el formulario e intente nuevamente.",
+      "pubSaveFailedList": "Afectadas: {titles}.",
+      "pubMissingOnServer": "No se encontraron o no tiene permiso para modificar estas publicaciones: {titles}. Se conservaron en el formulario.",
+      "pubLoadFailed": "No se pudo actualizar la lista de publicaciones. Se conservaron los datos del formulario.",
+      "pubUntitled": "(sin título)"
     },
-    "saveSuccess": "Ajustes guardados exitosamente"
+    "saveSuccess": "Ajustes guardados exitosamente",
+    "bizum": {
+      "title": "Bizum",
+      "intro": "Configura los parámetros de Bizum, la tasa EUR y las cuentas receptoras. Activar o desactivar Bizum se hace con los interruptores de métodos de pago.",
+      "retry": "Reintentar",
+      "loadError": "No se pudo cargar la sección Bizum. La gestión de Zelle no se ve afectada.",
+      "range": "Rango: {min} – {max}",
+      "defaultValue": "Recomendado: {default}",
+      "restore": "Restaurar valor recomendado",
+      "units": {
+        "percent": "%",
+        "minutes": "minutos",
+        "hours": "horas",
+        "count": "unidades",
+        "years": "años",
+        "eur": "EUR"
+      },
+      "fields": {
+        "default_spread_pct": {
+          "label": "Margen por defecto",
+          "help": "Margen Bizum que se suma a la tasa central USD → EUR de Ajustes Financieros. Es el único margen: al cambiarlo se mueven de inmediato las cotizaciones nuevas."
+        },
+        "quote_validity_minutes": {
+          "label": "Validez de la cotización",
+          "help": "Tiempo durante el cual el cliente puede pagar con la tasa cotizada."
+        },
+        "quote_grace_hours": {
+          "label": "Gracia tras vencer la cotización",
+          "help": "Horas posteriores al vencimiento en las que el pago se marca como tardío en lugar de rechazarse."
+        },
+        "fx_warn_hours": {
+          "label": "Aviso de tasa antigua",
+          "help": "Horas desde la fecha efectiva (día en que se guardó la tasa en Ajustes Financieros, contado desde las 00:00 UTC) a partir de las cuales se muestra el aviso ámbar. Volver a guardar la tasa hoy la renueva; reactivar una tasa antigua no. Debe ser menor que el bloqueo."
+        },
+        "fx_block_hours": {
+          "label": "Bloqueo por tasa antigua",
+          "help": "Horas desde la fecha efectiva (día en que se guardó la tasa en Ajustes Financieros, contado desde las 00:00 UTC) a partir de las cuales Bizum deja de ofrecerse. Volver a guardar la tasa hoy la renueva; reactivar una tasa antigua no. Debe ser mayor que el aviso."
+        },
+        "fx_max_change_pct": {
+          "label": "Variación máxima sin confirmar",
+          "help": "Ya no se aplica: la tasa se carga en Ajustes Financieros y esa carga no tiene confirmación por variación. Se conserva por compatibilidad."
+        },
+        "default_per_operation_limit": {
+          "label": "Límite por operación sugerido",
+          "help": "Valor sugerido al crear una cuenta; el límite real se define en cada cuenta."
+        },
+        "remittance_warn_hours": {
+          "label": "Aviso de remesa sin comprobante",
+          "help": "Horas sin comprobante tras las cuales se avisa. Debe ser menor que la expiración."
+        },
+        "remittance_expire_hours": {
+          "label": "Expiración de remesa sin comprobante",
+          "help": "Horas sin comprobante tras las cuales la remesa Bizum expira. Debe ser mayor que el aviso."
+        },
+        "max_unpaid_ops_per_user": {
+          "label": "Operaciones sin pagar por usuario",
+          "help": "Máximo de operaciones Bizum pendientes de pago por usuario."
+        },
+        "max_open_quotes_per_user": {
+          "label": "Cotizaciones abiertas por usuario",
+          "help": "Máximo de cotizaciones vigentes por usuario."
+        },
+        "max_quotes_per_hour": {
+          "label": "Cotizaciones por hora",
+          "help": "Máximo de cotizaciones que un usuario puede generar por hora."
+        },
+        "proof_retention_years": {
+          "label": "Conservación de comprobantes",
+          "help": "Solo informativo: ningún proceso borra comprobantes automáticamente."
+        }
+      },
+      "validation": {
+        "required": "Este campo es obligatorio.",
+        "range": "Debe estar entre {min} y {max}.",
+        "integer": "Debe ser un número entero.",
+        "decimals": "Admite como máximo {decimals} decimales.",
+        "windowOrder": "Debe ser mayor que el valor de aviso."
+      },
+      "settings": {
+        "title": "Parámetros de Bizum",
+        "intro": "Cada valor se valida en el servidor. Solo se envían los parámetros que cambies.",
+        "save": "Guardar parámetros",
+        "saving": "Guardando...",
+        "saved": "Parámetros guardados",
+        "savedDescription": "Los nuevos valores ya están vigentes."
+      },
+      "accounts": {
+        "title": "Cuentas Bizum",
+        "intro": "Cuentas receptoras de pagos. No se pueden eliminar: se desactivan para conservar el histórico.",
+        "create": "Nueva cuenta",
+        "edit": "Editar",
+        "empty": "No hay cuentas Bizum configuradas. Crea una para comenzar.",
+        "activate": "Activar",
+        "deactivate": "Desactivar",
+        "active": "Activa",
+        "inactive": "Inactiva",
+        "createTitle": "Nueva cuenta Bizum",
+        "editTitle": "Editar cuenta Bizum",
+        "formDescription": "El teléfono debe estar en formato internacional, por ejemplo +34612345678.",
+        "limitHelp": "0 significa sin tope. Importe máximo por operación en EUR.",
+        "phoneHelp": "Formato E.164: signo + y entre 8 y 15 dígitos.",
+        "forProducts": "Disponible para productos",
+        "forRemittances": "Disponible para remesas",
+        "saving": "Guardando...",
+        "saved": "Cuenta guardada",
+        "statusChanged": "Estado de la cuenta actualizado",
+        "fields": {
+          "account_name": "Nombre de la cuenta",
+          "holder_name": "Titular",
+          "phone": "Teléfono",
+          "bank_name": "Banco",
+          "is_active": "Cuenta activa",
+          "for_products": "Para productos",
+          "for_remittances": "Para remesas",
+          "priority_order": "Prioridad (menor primero)",
+          "per_operation_limit": "Límite por operación (EUR)",
+          "notes": "Notas",
+          "noCap": "Sin tope"
+        },
+        "validation": {
+          "required": "Este campo es obligatorio.",
+          "tooLong": "El texto es demasiado largo.",
+          "invalid": "Introduce un teléfono en formato internacional, por ejemplo +34612345678.",
+          "integer": "Debe ser un número entero.",
+          "range": "Debe ser un importe entre 0 y 99999999.99.",
+          "decimals": "Admite como máximo 2 decimales."
+        },
+        "deactivateConfirm": {
+          "title": "Desactivar cuenta",
+          "message": "La cuenta dejará de asignarse a nuevos pagos. Las operaciones existentes conservan su histórico. Podrás activarla de nuevo.",
+          "confirm": "Desactivar"
+        },
+        "activateConfirm": {
+          "title": "Activar cuenta",
+          "message": "La cuenta volverá a poder asignarse a nuevos pagos.",
+          "confirm": "Activar"
+        },
+        "discardDraftWarning": "Tienes cambios sin guardar en esta cuenta; se descartarán al desactivarla."
+      },
+      "errors": {
+        "forbidden": "No tienes permiso para esta acción.",
+        "invalidPatch": "No hay cambios válidos que guardar.",
+        "unknownKey": "Se envió un parámetro desconocido.",
+        "outOfRange": "El valor está fuera del rango permitido.",
+        "settingsMissing": "Faltan los parámetros de Bizum en la base de datos. Contacta con soporte.",
+        "accountNoDelete": "Las cuentas Bizum no se pueden eliminar; desactívala en su lugar.",
+        "accountImmutable": "Ese dato de la cuenta no se puede modificar.",
+        "phoneDuplicate": "Ya existe una cuenta con ese teléfono.",
+        "phoneInvalid": "El teléfono no tiene un formato internacional válido.",
+        "limitInvalid": "El límite por operación no puede ser negativo.",
+        "accountNameLength": "El nombre de la cuenta debe tener entre 1 y 120 caracteres.",
+        "holderNameLength": "El titular debe tener entre 1 y 120 caracteres.",
+        "bankNameLength": "El banco admite como máximo 120 caracteres.",
+        "notesLength": "Las notas admiten como máximo 500 caracteres.",
+        "unknown": "No se pudo completar la operación. Inténtalo de nuevo."
+      },
+      "renderError": "La sección Bizum no pudo mostrarse. El resto de los ajustes sigue disponible."
+    },
+    "fxRate": {
+      "title": "Tipo EUR",
+      "intro": "Tasa USD → EUR con la que se cotiza Bizum. Es la tasa central de Ajustes Financieros más el margen Bizum de los parámetros; aquí solo se consulta.",
+      "state": {
+        "none": "Sin tasa",
+        "ok": "Vigente",
+        "warn": "Antigua: actualizar pronto",
+        "blocked": "Bloqueada: Bizum no disponible"
+      },
+      "noneHelp": "No hay una tasa USD → EUR activa. Carga una y actívala en Ajustes Financieros (tasas de cambio) para poder ofrecer Bizum.",
+      "warnHelp": "La tasa tiene {hours} h de antigüedad. Actualízala pronto en Ajustes Financieros.",
+      "badge": {
+        "ok": "Tasa EUR: vigente",
+        "warn": "Tasa EUR: antigua",
+        "blocked": "Tasa EUR: bloqueada",
+        "none": "Tasa EUR: sin tasa"
+      },
+      "sourceCentral": "Tasa central (Ajustes Financieros)",
+      "goToFinancial": "Ir a Ajustes > Financiero",
+      "blockedHelp": "La tasa no es utilizable (demasiado antigua o fuera del rango admitido) y Bizum está bloqueado hasta que se corrija en Ajustes Financieros.",
+      "labels": {
+        "source": "Fuente",
+        "mid": "Tasa media",
+        "spread": "Margen",
+        "effective": "Tasa efectiva",
+        "age": "Antigüedad",
+        "thresholds": "Umbrales"
+      },
+      "age": "{hours} h",
+      "thresholds": "Aviso desde {warn} h · bloqueo desde {block} h",
+      "errors": {
+        "forbidden": "No tienes permiso para cargar la tasa.",
+        "invalidRate": "La tasa media debe estar entre 0.5 y 1.5 con hasta 6 decimales.",
+        "invalidSpread": "El margen debe estar entre 0 y 10 con hasta 2 decimales.",
+        "invalidSource": "El origen de la tasa no es válido.",
+        "noteTooLong": "La nota admite como máximo 500 caracteres.",
+        "largeChange": "El cambio de tasa requiere confirmación.",
+        "appendOnly": "Las tasas registradas no se pueden modificar.",
+        "managedCentrally": "La tasa USD → EUR se gestiona solo en Ajustes Financieros."
+      },
+      "managedCentrally": "La tasa USD → EUR se gestiona solo en Ajustes Financieros (tasas de cambio). El margen y los umbrales de antigüedad se ajustan en los parámetros de Bizum.",
+      "generic": {
+        "title": "Tipo de cambio {from} → {to}",
+        "intro": "Tasa vigente de referencia {from} → {to}. Es la tasa central de Ajustes Financieros; aquí solo se consulta.",
+        "state": {
+          "none": "Sin tasa",
+          "ok": "Vigente",
+          "warn": "Antigua: actualice pronto",
+          "blocked": "Bloqueada: no utilizable"
+        },
+        "noneHelp": "No hay una tasa {from} → {to} activa. Cárguela en Ajustes Financieros (tasas de cambio).",
+        "warnHelp": "La tasa tiene {hours} h de antigüedad. Actualícela en Ajustes Financieros.",
+        "blockedHelp": "La tasa {from} → {to} es demasiado antigua para usarse. Actualícela en Ajustes Financieros.",
+        "ageNote": "Tasa de hace {hours} h. Si necesita otra, cárguela en Ajustes Financieros.",
+        "loadError": "No se pudo cargar la tasa {from} → {to}. Reintente; si el problema continúa, compruebe su conexión.",
+        "retry": "Reintentar",
+        "labels": {
+          "rate": "Tasa"
+        },
+        "managedCentrally": "Solo lectura: la tasa {from} → {to} se gestiona únicamente en Ajustes Financieros (tasas de cambio).",
+        "badge": {
+          "ok": "Tasa {from} → {to}: vigente",
+          "warn": "Tasa {from} → {to}: antigua",
+          "blocked": "Tasa {from} → {to}: bloqueada",
+          "none": "Tasa {from} → {to}: sin tasa"
+        }
+      }
+    },
+    "fxReference": {
+      "title": "Referencia externa (informativa)",
+      "check": "Consultar",
+      "refresh": "Actualizar",
+      "retry": "Reintentar",
+      "idle": "Aún no se consultó. Use \"Consultar\" para pedir el dato a la fuente externa.",
+      "loading": "Consultando la fuente externa...",
+      "source": "Fuente: {name} ({domain})",
+      "providerUpdated": "Actualizado por el proveedor: {local} (UTC: {utc})",
+      "providerDate": "Fecha del proveedor: {date}",
+      "providerUnknown": "El proveedor no informó cuándo actualizó esta tasa.",
+      "fetchedAt": "Consultado: {time} (hora local)",
+      "age": "El dato del proveedor tiene {hours} h de antigüedad",
+      "value": "Referencia: 1 USD = {rate} EUR (no es la tasa operativa)",
+      "use": "Usar como tasa",
+      "useHint": "Solo precarga el formulario de abajo; no se guarda nada.",
+      "staleTitle": "Dato antiguo",
+      "stale": "El dato del proveedor tiene {hours} h (límite {limit} h). No se puede precargar; consulte de nuevo más tarde.",
+      "staleUnknown": "El proveedor no indicó cuándo actualizó el dato, por lo que no se puede precargar.",
+      "refreshFailed": "No se pudo actualizar. Se muestra el resultado anterior.",
+      "missingCurrencies": "Cree las monedas USD y EUR antes de precargar la tasa.",
+      "error": {
+        "network": "No se pudo contactar a la fuente externa.",
+        "timeout": "La fuente externa no respondió a tiempo.",
+        "invalid_payload": "La fuente externa devolvió datos que no son confiables.",
+        "out_of_band": "La fuente externa devolvió una tasa fuera del rango esperado."
+      }
+    },
+    "payments": {
+      "tabs": {
+        "label": "Métodos de pago",
+        "zelle": "Zelle",
+        "bizum": "Bizum",
+        "iban": "IBAN"
+      },
+      "ibanStatus": {
+        "title": "Transferencia IBAN (SEPA)",
+        "description": "Estado de preparación del cobro en euros para pedidos y remesas.",
+        "unavailable": "No disponible",
+        "blocker": "Para habilitarlo deben existir tasas activas EUR→USD y EUR→CUP, y completarse la configuración segura de cuentas IBAN, la recepción y la conciliación. El método permanece desactivado para pedidos y remesas."
+      },
+      "ibanAccounts": {
+        "title": "Cuentas receptoras IBAN y límites",
+        "description": "Aquí se administrarán las cuentas de cobro de PapuEnvios (no las cuentas de los beneficiarios en Cuba).",
+        "limits": "Límites mínimo y máximo por transferencia, configurables por cuenta.",
+        "routing": "Prioridad de recepción y uso independiente para pedidos y remesas.",
+        "unavailable": "La configuración aún no está disponible: falta el almacenamiento seguro y la conciliación de transferencias. No introduzca datos bancarios aquí."
+      }
+    }
   },
   "cart": {
     "pricesUpdated": "Las tasas de cambio se actualizaron y algún precio del carrito cambió. Revise el total y vuelva a confirmar.",

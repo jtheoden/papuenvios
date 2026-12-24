@@ -1,11 +1,10 @@
 import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Edit, Save, AlertCircle, AlertTriangle, Box, Trash2, Eye, EyeOff, Loader2, Check, X, DollarSign } from 'lucide-react';
+import { Plus, Edit, Save, AlertCircle, AlertTriangle, Box, Trash2, Eye, EyeOff, Loader2, Check, X, Percent, DollarSign, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/contexts/BusinessContext';
-import { useCurrency } from '@/contexts/CurrencyContext';
 import { toast } from '@/components/ui/use-toast';
 import { validateAndProcessImage } from '@/lib/imageUtils';
 import { resolveMarginInput } from '@/lib/marginResolver';
@@ -15,8 +14,11 @@ import { checkComboStockIssues, computeComboPricing, convertWithRates, evaluateC
 import ComboMarginWarning from '@/components/vendor/ComboMarginWarning';
 import { getHeadingStyle, getPrimaryButtonStyle } from '@/lib/styleUtils';
 import { logActivity } from '@/lib/activityLogger';
-import { useRealtimeCombos, useRealtimeAppSettings } from '@/hooks/useRealtimeSubscription';
-import { getGlobalPricing } from '@/lib/businessStatusService';
+import { hasAdminComboFields } from '@/lib/adminCatalogColumns';
+import ComboProductPicker from '@/components/vendor/ComboProductPicker';
+import CombosReadyPanel from '@/components/vendor/CombosReadyPanel';
+import { usePagination } from '@/hooks/usePagination';
+import PaginationBar from '@/components/tables/PaginationBar';
 
 /**
  * Vendor Combos Tab Component
@@ -36,14 +38,13 @@ const VendorCombosTab = ({
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const { refreshCombos } = useBusiness();
-  const { convertAmountAsync, getCurrencyById } = useCurrency();
 
   const [comboForm, setComboForm] = useState(null);
   const [comboImagePreview, setComboImagePreview] = useState(null);
   const [processingComboId, setProcessingComboId] = useState(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
-  const [originalCurrencyId, setOriginalCurrencyId] = useState(null);
-  const [globalPricing, setGlobalPricing] = useState({ multiplier: 1.0, appliesToCombos: false });
+  const [showZeroMarginConfirm, setShowZeroMarginConfirm] = useState(false);
+  const [showPriceConfirm, setShowPriceConfirm] = useState(false);
 
   // Refs for form focus and scroll
   const comboFormRef = useRef(null);
@@ -69,43 +70,6 @@ const VendorCombosTab = ({
     });
   }, []);
 
-
-  // Load global pricing (multiplier) on mount
-  useEffect(() => {
-    const loadGlobalPricing = async () => {
-      try {
-        const pricing = await getGlobalPricing();
-        if (pricing) {
-          setGlobalPricing({
-            multiplier: pricing.price_multiplier || 1.0,
-            appliesToCombos: pricing.applies_to_combos === true
-          });
-        }
-      } catch (error) {
-        console.warn('[VendorCombosTab] Error loading global pricing:', error);
-      }
-    };
-    loadGlobalPricing();
-  }, []);
-
-  // Subscribe to app settings changes (global pricing updates in real-time)
-  useRealtimeAppSettings({
-    enabled: true,
-    onUpdate: async () => {
-      console.log('[VendorCombosTab] App settings changed, reloading global pricing');
-      try {
-        const pricing = await getGlobalPricing();
-        if (pricing) {
-          setGlobalPricing({
-            multiplier: pricing.price_multiplier || 1.0,
-            appliesToCombos: pricing.applies_to_combos === true
-          });
-        }
-      } catch (error) {
-        console.warn('[VendorCombosTab] Error reloading global pricing:', error);
-      }
-    }
-  });
 
   const currencyCodeById = useMemo(() => {
     return (currencies || []).reduce((acc, currency) => {
@@ -167,12 +131,9 @@ const VendorCombosTab = ({
       shipping: { type: 'paid', value: 0 },
       products: [],
       productQuantities: {},
-      image: '',
-      base_currency_id: baseCurrencyId
+      image: ''
     });
     setComboImagePreview(null);
-    setOriginalCurrencyId(baseCurrencyId);
-    console.log('[openNewComboForm] SUCCESS - Form initialized');
     // Scroll to form and focus after state update
     scrollToFormAndFocus();
   };
@@ -196,20 +157,15 @@ const VendorCombosTab = ({
       });
     }
 
-    console.log('[openEditComboForm] Parsed products:', { productCount: productIds.length, quantities: productQuantities });
-    const comboCurrencyId = combo.base_currency_id || baseCurrencyId;
     setComboForm({
       ...combo,
       profitMode: 'percentage',
       profitAmount: '',
       sellPrice: '',
       products: productIds,
-      productQuantities: productQuantities,
-      base_currency_id: comboCurrencyId
+      productQuantities: productQuantities
     });
     setComboImagePreview(combo.image_url || combo.image || null);
-    setOriginalCurrencyId(comboCurrencyId);
-    console.log('[openEditComboForm] SUCCESS - Form populated for editing');
     // Scroll to form and focus after state update
     scrollToFormAndFocus();
   };
@@ -461,9 +417,8 @@ const VendorCombosTab = ({
         description: comboForm.description || '',
         image: comboForm.image || '',
         productsWithQuantities: productsWithQuantities,
-        profitMargin: parseFloat(comboForm.profitMargin || financialSettings.comboProfit),
-        slug: comboForm.name.toLowerCase().replace(/\s+/g, '-'),
-        base_currency_id: comboForm.base_currency_id || baseCurrencyId
+        profitMargin: margin,
+        slug: comboForm.name.toLowerCase().replace(/\s+/g, '-')
       };
 
       if (comboForm.id) {
@@ -486,8 +441,6 @@ const VendorCombosTab = ({
       await onCombosRefresh(true);
       setComboForm(null);
       setComboImagePreview(null);
-      setOriginalCurrencyId(null);
-      console.log('[handleComboSubmit] Form reset and combos refreshed');
     } catch (error) {
       console.error('[handleComboSubmit] ERROR:', error);
       console.error('[handleComboSubmit] Error details:', { message: error?.message, code: error?.code, stack: error?.stack });
@@ -702,23 +655,6 @@ const VendorCombosTab = ({
               )}
               <div className="mb-4" />
 
-              {/* Currency Selector */}
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                <DollarSign className="inline h-4 w-4 mr-1" />
-                {language === 'es' ? 'Moneda del Combo' : 'Combo Currency'}
-              </label>
-              <select
-                value={comboForm.base_currency_id || ''}
-                onChange={e => setComboForm(prev => ({ ...prev, base_currency_id: e.target.value }))}
-                className="w-full input-style mb-4"
-              >
-                {currencies.map(currency => (
-                  <option key={currency.id} value={currency.id}>
-                    {currency.code} ({currency.symbol}) - {language === 'es' ? currency.name_es : currency.name_en}
-                  </option>
-                ))}
-              </select>
-
               {/* Image Preview */}
               {comboImagePreview && (
                 <div className="mb-4">
@@ -760,80 +696,16 @@ const VendorCombosTab = ({
               />
             </div>
 
-            {/* Price Summary - Enhanced with market rate and global multiplier */}
-            <div className="md:col-span-2">
-              <div className="glass-effect p-4 rounded-lg text-sm space-y-3">
-                {/* Base Cost (Market) */}
-                <div className="flex justify-between">
-                  <span className="text-amber-700">
-                    {language === 'es' ? 'Costo Base (Mercado):' : 'Base Cost (Market):'}
-                  </span>
-                  <span className="font-semibold text-amber-700">
-                    {currencySymbol}{getComboCalculatedPrices(comboForm).base} {currencyCode}
-                  </span>
-                </div>
-
-                {/* Profit Margin */}
-                {(comboForm.profitMargin || financialSettings.comboProfit) > 0 && (
-                  <div className="flex justify-between text-green-600">
-                    <span>
-                      {language === 'es' ? 'Ganancia' : 'Profit'} ({comboForm.profitMargin || financialSettings.comboProfit}%):
-                    </span>
-                    <span>
-                      +{currencySymbol}{(
-                        parseFloat(getComboCalculatedPrices(comboForm).base) *
-                        (parseFloat(comboForm.profitMargin || financialSettings.comboProfit) / 100)
-                      ).toFixed(2)}
-                    </span>
-                  </div>
-                )}
-
-                {/* Price before global multiplier */}
-                <div className="flex justify-between border-t pt-2">
-                  <span>{language === 'es' ? 'Precio Base:' : 'Base Price:'}</span>
-                  <span className="font-semibold">
-                    {currencySymbol}{getComboCalculatedPrices(comboForm).final} {currencyCode}
-                  </span>
-                </div>
-
-                {/* Global Multiplier (if active for combos) */}
-                {globalPricing.appliesToCombos && globalPricing.multiplier !== 1.0 && (
-                  <div className="flex justify-between text-purple-600 bg-purple-50 p-2 rounded">
-                    <span className="flex items-center gap-1">
-                      <DollarSign className="h-3 w-3" />
-                      {language === 'es' ? 'Ajuste Global' : 'Global Adjustment'} (×{globalPricing.multiplier.toFixed(2)}):
-                    </span>
-                    <span className="font-semibold">
-                      {globalPricing.multiplier > 1 ? '+' : ''}
-                      {currencySymbol}{(
-                        parseFloat(getComboCalculatedPrices(comboForm).final) *
-                        (globalPricing.multiplier - 1)
-                      ).toFixed(2)}
-                    </span>
-                  </div>
-                )}
-
-                {/* Final Customer Price */}
-                <div className="flex justify-between font-bold text-lg border-t pt-2">
-                  <span className="text-blue-600">
-                    {language === 'es' ? 'Precio Final Cliente:' : 'Final Customer Price:'}
-                  </span>
-                  <span className="text-blue-600">
-                    {currencySymbol}{(
-                      parseFloat(getComboCalculatedPrices(comboForm).final) *
-                      (globalPricing.appliesToCombos ? globalPricing.multiplier : 1)
-                    ).toFixed(2)} {currencyCode}
-                  </span>
-                </div>
-
-                {/* Info about global multiplier if not active */}
-                {(!globalPricing.appliesToCombos || globalPricing.multiplier === 1.0) && (
-                  <p className="text-xs text-gray-500 mt-2">
-                    {language === 'es'
-                      ? 'Sin ajuste de precio global aplicado a combos.'
-                      : 'No global price adjustment applied to combos.'}
-                  </p>
-                )}
+            {/* Combo more expensive than its products bought separately */}
+            {comboFormEvaluation?.isMoreExpensive && (
+              <div className="md:col-span-2">
+                <ComboMarginWarning
+                  evaluation={comboFormEvaluation}
+                  currencySymbol={currencySymbol}
+                  currencyCode={currencyCode}
+                  t={t}
+                  onApplyMargin={(value) => handleComboProfitChange('percentage', String(value))}
+                />
               </div>
             )}
 
@@ -1002,7 +874,7 @@ const VendorCombosTab = ({
 
           {/* Form Actions */}
           <div className="flex justify-end gap-4 mt-6">
-            <Button variant="outline" onClick={() => { setComboForm(null); setOriginalCurrencyId(null); }}>
+            <Button variant="outline" onClick={() => { setComboForm(null); setShowZeroMarginConfirm(false); setShowPriceConfirm(false); }}>
               {t('common.cancel')}
             </Button>
             <Button
@@ -1173,26 +1045,13 @@ const VendorCombosTab = ({
                   <p className="text-sm text-gray-600">
                     {totalItems} {language === 'es' ? 'elem.' : 'items'} ({c.products?.length || 0} {language === 'es' ? 'prod.' : 'prod.'})
                   </p>
-                  <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-2">
-                      <p className={`text-xs ${isDeactivated ? 'text-gray-400 line-through' : 'text-amber-600'}`}>
-                        {language === 'es' ? 'Costo:' : 'Cost:'} {currencySymbol}{prices.base}
-                      </p>
-                      <p className={`text-sm font-semibold ${isDeactivated ? 'text-gray-400 line-through' : 'text-gray-700'}`}>
-                        {currencySymbol}{prices.final}
-                      </p>
-                    </div>
-                    {/* Show final price with global multiplier if active */}
-                    {globalPricing.appliesToCombos && globalPricing.multiplier !== 1.0 && (
-                      <p className={`text-base font-bold ${isDeactivated ? 'text-gray-400 line-through' : 'text-green-600'}`}>
-                        {language === 'es' ? 'Cliente:' : 'Customer:'} {currencySymbol}{(parseFloat(prices.final) * globalPricing.multiplier).toFixed(2)} {currencyCode}
-                      </p>
-                    )}
-                    {(!globalPricing.appliesToCombos || globalPricing.multiplier === 1.0) && (
-                      <p className={`text-base font-bold ${isDeactivated ? 'text-gray-400 line-through' : 'text-green-600'}`}>
-                        {currencySymbol}{prices.final} {currencyCode}
-                      </p>
-                    )}
+                  <div className="flex items-center gap-3">
+                    <p className={`text-xs ${isDeactivated ? 'text-gray-400 line-through' : 'text-gray-500'}`}>
+                      {currencySymbol}{prices.base}
+                    </p>
+                    <p className={`text-base font-bold ${isDeactivated ? 'text-gray-400 line-through' : 'text-green-600'}`}>
+                      {currencySymbol}{prices.final} {currencyCode}
+                    </p>
                   </div>
                 </div>
 

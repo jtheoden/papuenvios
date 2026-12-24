@@ -32,7 +32,6 @@ import { roundMoney } from '@/lib/moneyPure';
 import { validateAndGetOffer, recordOfferUsage } from '@/lib/orderDiscountService';
 import { buildDiscountBreakdown } from '@/lib/discountDisplayService';
 import { logActivity } from '@/lib/activityLogger';
-import { getGlobalPricing, isBusinessOpen, subscribeToBusinessStatus, subscribeToGlobalPricing } from '@/lib/businessStatusService';
 import RecipientSelector from '@/components/RecipientSelector';
 import ZelleAccountSelector from '@/components/ZelleAccountSelector';
 import ZelleAccountAlert from '@/components/ZelleAccountAlert';
@@ -122,9 +121,11 @@ const CartPage = ({ onNavigate }) => {
   const [couponError, setCouponError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
 
-  // Global pricing state (super_admin controlled price multiplier)
-  const [globalPriceMultiplier, setGlobalPriceMultiplier] = useState(1.0);
-  const [businessOpen, setBusinessOpen] = useState(true);
+  // Base (USD) currency id: the cart subtotal is treated as USD downstream (convertAmounts)
+  const baseCurrencyId = useMemo(
+    () => currencies?.find(currency => currency.is_base)?.id ?? null,
+    [currencies]
+  );
 
   // Unit price of a cart item (product or combo). Logic lives in src/lib/cartPricing.js
   const getItemPrice = useCallback(
@@ -142,6 +143,42 @@ const CartPage = ({ onNavigate }) => {
   const currencyUnavailable = !currenciesLoading && !baseCurrencyId;
   const pricingPending = Boolean(currenciesLoading) || !baseCurrencyId;
   const showInvalidItems = cartLines.hasInvalidLines && !pricingPending;
+
+  // Cart vs LIVE catalog: items that stopped being sold, stock that dropped, prices that moved.
+  // Fails open (no verdict) when the catalog cannot be read: the server still refuses what cannot be sold.
+  const availability = useCartAvailability(cart);
+  const availabilityResult = availability.result;
+  const availabilityBlocking = Boolean(availabilityResult?.blocking);
+  const [priceNotice, setPriceNotice] = useState(null);
+  const syncedSnapshotRef = useRef(null);
+
+  // Swap the cart lines whose catalog price moved; returns the names of the changed lines.
+  const applyCatalogPrices = useCallback((snapshot) => {
+    if (!snapshot) return [];
+    const { cart: nextCart, changedIds } = refreshCartFromCatalog(
+      cart,
+      { products: snapshot.products, combos: snapshot.combos },
+      getItemPrice
+    );
+    if (changedIds.length === 0) return [];
+    replaceCart(nextCart);
+    return cart
+      .filter((item) => changedIds.includes(item.id))
+      .map((item) => (language === 'es' ? (item.name_es || item.name) : (item.name_en || item.name_es || item.name)));
+  }, [cart, getItemPrice, replaceCart, language]);
+
+  useEffect(() => {
+    const snapshot = availability.snapshot;
+    // Wait for the currencies: without them nothing can be priced, so a price move cannot be judged yet.
+    if (!snapshot || pricingPending || syncedSnapshotRef.current === snapshot) return;
+    syncedSnapshotRef.current = snapshot;
+    const names = applyCatalogPrices(snapshot);
+    if (names.length > 0) setPriceNotice(names);
+  }, [availability.snapshot, pricingPending, applyCatalogPrices]);
+
+  const removeUnavailableItems = () => {
+    (availabilityResult?.unavailableIds || []).forEach((id) => removeFromCart(id));
+  };
 
   // Calculate discount amount and final total (category + offers)
   const orderTotals = useMemo(() => calculateOrderTotal({
@@ -194,45 +231,6 @@ const CartPage = ({ onNavigate }) => {
       }
     }
   }, [isAuthenticated, cart.length, t]);
-
-  // Load global pricing and business status with realtime updates
-  useEffect(() => {
-    const loadGlobalPricing = async () => {
-      try {
-        const [pricing, open] = await Promise.all([
-          getGlobalPricing(),
-          isBusinessOpen()
-        ]);
-        if (pricing?.price_multiplier && pricing.applies_to_orders) {
-          setGlobalPriceMultiplier(pricing.price_multiplier);
-        }
-        setBusinessOpen(open);
-      } catch (error) {
-        console.warn('[CartPage] Failed to load global pricing:', error);
-      }
-    };
-    loadGlobalPricing();
-
-    // Subscribe to business status changes (e.g., admin closes business while user is checking out)
-    const unsubscribeStatus = subscribeToBusinessStatus((newStatus) => {
-      setBusinessOpen(newStatus?.is_open !== false);
-    });
-
-    // Subscribe to global pricing changes (e.g., admin changes price multiplier)
-    const unsubscribePricing = subscribeToGlobalPricing((newPricing) => {
-      console.log('[CartPage] Global pricing updated:', newPricing);
-      if (newPricing?.price_multiplier && newPricing.applies_to_orders) {
-        setGlobalPriceMultiplier(newPricing.price_multiplier);
-      } else {
-        setGlobalPriceMultiplier(1.0);
-      }
-    });
-
-    return () => {
-      unsubscribeStatus();
-      unsubscribePricing();
-    };
-  }, []);
 
   // Load municipalities when province changes
   useEffect(() => {
@@ -783,19 +781,12 @@ const CartPage = ({ onNavigate }) => {
   };
 
   const handleConfirmPayment = async () => {
-    // Check if business is open before processing order
-    if (!businessOpen) {
-      toast({
-        title: language === 'es' ? 'Negocio Cerrado' : 'Business Closed',
-        description: language === 'es'
-          ? 'No podemos procesar pedidos en este momento. Por favor intenta más tarde.'
-          : 'We cannot process orders at this time. Please try again later.',
-        variant: 'destructive'
-      });
-      return;
-    }
+    if (notifyInvalidCart()) return;
 
-    if (!paymentProof) {
+    // Validate proof, payer and payer phone BEFORE createOrder and any proof upload
+    if (notifyPaymentBlocker()) return;
+
+    if (shippingUnavailable) {
       toast({
         title: t('common.error'),
         description: t('cart.shippingUnavailable'),
@@ -1251,23 +1242,8 @@ const CartPage = ({ onNavigate }) => {
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="glass-effect p-8 rounded-2xl">
           <h1 className="text-3xl font-bold mb-6" style={getHeadingStyle(visualSettings)}>{t('cart.payment.title')}</h1>
 
-          {/* Business Closed Warning */}
-          {!businessOpen && (
-            <div className="p-4 rounded-lg mb-6 bg-red-100 border-2 border-red-500 text-red-800">
-              <div className="flex items-center gap-2">
-                <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <h3 className="font-bold text-lg">
-                  {language === 'es' ? 'Negocio Temporalmente Cerrado' : 'Business Temporarily Closed'}
-                </h3>
-              </div>
-              <p className="mt-2 text-sm">
-                {language === 'es'
-                  ? 'No podemos procesar pedidos en este momento. Por favor vuelve más tarde.'
-                  : 'We cannot process orders at this time. Please come back later.'}
-              </p>
-            </div>
+          {zelleOrdersBlocked && (
+            <PaymentMethodsUnavailable flow={PAYMENT_FLOWS.ORDERS} variant="midCheckout" className="mb-6" />
           )}
 
           <div
@@ -1547,28 +1523,61 @@ const CartPage = ({ onNavigate }) => {
             </div>
           </motion.div>
 
-          <div className="flex gap-3">
-            <Button
-              variant="outline"
-              onClick={() => setView('recipient')}
-              className="flex-1"
-              disabled={processingPayment}
-            >
-              {language === 'es' ? 'Atrás' : 'Back'}
-            </Button>
-            <Button
-              onClick={handlePrePaymentConfirmation}
-              className="flex-1"
-              size="lg"
-              style={getPrimaryButtonStyle(visualSettings)}
-              disabled={!paymentProof || uploadingProof || processingPayment || !businessOpen}
-            >
-              {processingPayment ? (
-                language === 'es' ? 'Procesando...' : 'Processing...'
-              ) : (
-                t('cart.payment.confirm')
-              )}
-            </Button>
+          <RegulatoryNotice onNavigate={onNavigate} className="mb-4" />
+
+          {/* Orders are USD-only goods: no exchange rate, fee or recipient amount to show */}
+          <BeforePayingNotice
+            onNavigate={onNavigate}
+            deliveryCost={`${BASE_CURRENCY_SYMBOL}${shippingCost.toFixed(2)} ${BASE_CURRENCY_CODE}`}
+            total={`${BASE_CURRENCY_SYMBOL}${totalDisplay} ${BASE_CURRENCY_CODE}`}
+            className="mb-4"
+          />
+
+          <div className="space-y-3">
+            <LegalConsentLine variant="confirm" onNavigate={onNavigate} />
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setView('recipient')}
+                className="flex-1"
+                disabled={processingPayment}
+              >
+                {t('cart.payment.back')}
+              </Button>
+              <Button
+                onClick={handlePrePaymentConfirmation}
+                className="flex-1"
+                size="lg"
+                style={getPrimaryButtonStyle(visualSettings)}
+                disabled={paymentBlocker !== null || uploadingProof || processingPayment || zelleOrdersBlocked || cartLines.hasInvalidLines}
+              >
+                {processingPayment ? t('cart.payment.processing') : t('cart.payment.confirm')}
+              </Button>
+            </div>
+
+            {/* Missing fields hint */}
+            {paymentBlocker !== null && !processingPayment && (
+              <div className="text-center space-y-1">
+                {!paymentProof && (
+                  <p className="text-xs text-red-500 font-medium flex items-center justify-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {t('cart.payment.missingProof')}
+                  </p>
+                )}
+                {!paymentReference.trim() && (
+                  <p className="text-xs text-red-500 font-medium flex items-center justify-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {t('cart.payment.missingPayer')}
+                  </p>
+                )}
+                {!isValidPayerPhone(payerPhone) && (
+                  <p className="text-xs text-red-500 font-medium flex items-center justify-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {t('cart.payment.missingPayerPhone')}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </motion.div>
 
