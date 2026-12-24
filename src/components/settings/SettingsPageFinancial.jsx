@@ -201,12 +201,39 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [refreshingSession, setRefreshingSession] = useState(false);
   const [showAddRate, setShowAddRate] = useState(false);
-  const [editingRatePair, setEditingRatePair] = useState(null); // { fromCurrencyId, toCurrencyId, rate, marketRate, effectiveDate }
+  const [editingRatePair, setEditingRatePair] = useState(null); // { fromCurrencyId, toCurrencyId, rate, effectiveDate }
   const [newRate, setNewRate] = useState({
-    fromCurrencyId: '', toCurrencyId: '', rate: '', marketRate: '',
+    fromCurrencyId: '', toCurrencyId: '', rate: '',
     effectiveDate: new Date().toISOString().split('T')[0]
   });
-  const [profitWarnings, setProfitWarnings] = useState([]);
+  // Large USD->EUR change waiting for the admin's explicit confirmation
+  const [rateChangeConfirm, setRateChangeConfirm] = useState({ isOpen: false, pair: null });
+  const rateFormRef = useRef(null);
+  const [preloadTick, setPreloadTick] = useState(0);
+  // Catalog repricing: rate of the last run, and whether the last apply failed (drives the stale-prices banner)
+  const [lastRunRate, setLastRunRate] = useState(null);
+  const [repriceFailed, setRepriceFailed] = useState(false);
+  const [retryingReprice, setRetryingReprice] = useState(false);
+
+  // The USD<->EUR pair in EITHER orientation: saving one leg writes USD->EUR (the Bizum central rate) as its inverse.
+  const touchesBizumRate = (fromCode, toCode) => isUsdEurPair(fromCode, toCode) || isUsdEurPair(toCode, fromCode);
+
+  // Coherence (anchor model): contradictions among the owner's rates, and what typing a rate would contradict.
+  const baseCode = useMemo(() => currencies.find(c => c.is_base)?.code, [currencies]);
+  const listConflicts = useMemo(() => findRateConflicts({ rates: exchangeRates, currencies }), [exchangeRates, currencies]);
+  const previewFor = (fromCurrencyId, toCurrencyId, rate) => {
+    const value = parseFloat(rate);
+    if (!fromCurrencyId || !toCurrencyId || !(value > 0)) return [];
+    return previewRateChange({ rates: exchangeRates, currencies, change: { fromCurrencyId, toCurrencyId, rate: value } });
+  };
+  const newRateConflicts = useMemo(
+    () => previewFor(newRate.fromCurrencyId, newRate.toCurrencyId, newRate.rate),
+    [exchangeRates, currencies, newRate.fromCurrencyId, newRate.toCurrencyId, newRate.rate]
+  );
+  const editRateConflicts = useMemo(
+    () => previewFor(editingRatePair?.fromCurrencyId, editingRatePair?.toCurrencyId, editingRatePair?.rate),
+    [exchangeRates, currencies, editingRatePair?.fromCurrencyId, editingRatePair?.toCurrencyId, editingRatePair?.rate]
+  );
 
   // Check if exchange rate pair already exists (including inverse)
   const duplicateRateInfo = useMemo(() => {
@@ -283,27 +310,21 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
   useEffect(() => {
     loadCurrencies();
     loadExchangeRates();
-    loadProfitWarnings();
   }, []);
 
-  // Load profit margin warnings
-  const loadProfitWarnings = async () => {
-    try {
-      const { data, error } = await supabase.rpc('check_rate_profit_warnings');
-      if (error) {
-        console.error('Error loading profit warnings:', error);
-        return;
+  // Last repricing run, to flag prices that no longer match the active rate. The service never throws
+  // (unavailable/error = no banner); the guard only protects the screen from a missing export in partial mocks.
+  useEffect(() => {
+    if (!canWriteRates) return;
+    (async () => {
+      try {
+        const status = await getCatalogRepriceStatus();
+        if (status?.data?.rate != null) setLastRunRate(Number(status.data.rate));
+      } catch {
+        /* never block the screen for an advisory indicator */
       }
-      setProfitWarnings(data || []);
-    } catch (error) {
-      console.error('Error loading profit warnings:', error);
-    }
-  };
-
-  // ===== FINANCIAL HANDLERS =====
-  const handleFinancialSave = () => {
-    toast({ title: t('settings.saveSuccess') });
-  };
+    })();
+  }, [canWriteRates]);
 
   const activeUsdCupRate = useMemo(() => {
     const row = exchangeRates.find((r) => r.is_active !== false && r.from_currency?.code === 'USD' && r.to_currency?.code === 'CUP');
@@ -719,22 +740,6 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
       return;
     }
 
-    // Market rate is optional - defaults to public rate if not set
-    const marketRateValue = newRate.marketRate ? parseFloat(newRate.marketRate) : parseFloat(newRate.rate);
-    const publicRateValue = parseFloat(newRate.rate);
-
-    // Validate public rate >= market rate
-    if (publicRateValue < marketRateValue) {
-      toast({
-        title: t('common.error'),
-        description: language === 'es'
-          ? 'La tasa pública debe ser mayor o igual que la tasa de mercado'
-          : 'Public rate must be greater than or equal to market rate',
-        variant: 'destructive'
-      });
-      return;
-    }
-
     if (newRate.fromCurrencyId === newRate.toCurrencyId) {
       toast({
         title: t('common.error'),
@@ -774,33 +779,17 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
       return;
     }
 
+    const reprice = await planCatalogReprice(fromCurrency?.code, toCurrency?.code, newRate.rate);
+    if (!reprice) return;
+
     try {
-      const rateData = {
-        ...newRate,
-        marketRate: marketRateValue.toString()
-      };
-      const result = await saveExchangeRate(rateData);
+      const result = await saveExchangeRatePair(newRate);
       if (result.error) throw result.error;
 
-      // Calculate inverse rates
-      const inversePublicRate = 1 / publicRateValue;
-      const inverseMarketRate = 1 / marketRateValue;
-
-      const inverseRate = {
-        fromCurrencyId: newRate.toCurrencyId,
-        toCurrencyId: newRate.fromCurrencyId,
-        rate: inversePublicRate.toString(),
-        marketRate: inverseMarketRate.toString(),
-        effectiveDate: newRate.effectiveDate
-      };
-      const inverseResult = await saveExchangeRate(inverseRate);
-      if (inverseResult.error) throw inverseResult.error;
-
       await loadExchangeRates();
-      await loadProfitWarnings();
       setShowAddRate(false);
       setNewRate({
-        fromCurrencyId: '', toCurrencyId: '', rate: '', marketRate: '',
+        fromCurrencyId: '', toCurrencyId: '', rate: '',
         effectiveDate: new Date().toISOString().split('T')[0]
       });
 
@@ -898,8 +887,11 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
     setEditingRatePair({
       fromCurrencyId: pair.directRate.from_currency_id,
       toCurrencyId: pair.directRate.to_currency_id,
-      rate: pair.directRate.rate,
-      marketRate: pair.directRate.market_rate || pair.directRate.rate,
+      rate: suggestedRate ?? pair.directRate.rate,
+      originalRate: pair.directRate.rate,
+      marketRate: pair.directRate.market_rate ?? '',
+      originalMarketRate: pair.directRate.market_rate ?? '',
+      isDerived: Boolean(pair.directRate.is_derived),
       effectiveDate: pair.effectiveDate || new Date().toISOString().split('T')[0],
       fromCurrency: pair.fromCurrency,
       toCurrency: pair.toCurrency
@@ -922,33 +914,67 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
     setShowAddRate(false);
   };
 
-    const marketRateValue = editingRatePair.marketRate ? parseFloat(editingRatePair.marketRate) : parseFloat(editingRatePair.rate);
-    const publicRateValue = parseFloat(editingRatePair.rate);
-
-    // Validate public rate >= market rate
-    if (publicRateValue < marketRateValue) {
-      toast({
-        title: t('common.error'),
-        description: language === 'es'
-          ? 'La tasa pública debe ser mayor o igual que la tasa de mercado'
-          : 'Public rate must be greater than or equal to market rate',
-        variant: 'destructive'
+  // Preload the form from the external reference. Never saves: the admin reviews and saves explicitly.
+  const handleUseReference = ({ rate }) => {
+    if (!canWriteRates) return;
+    if (!usdCurrency || !eurCurrency) return;
+    const today = new Date().toISOString().split('T')[0];
+    // Edit only when the USD->EUR row itself exists: updating a pair touches rows by direction.
+    const current = exchangeRates.find(r => r.from_currency_id === usdCurrency.id && r.to_currency_id === eurCurrency.id);
+    if (current) {
+      setEditingRatePair({
+        fromCurrencyId: usdCurrency.id,
+        toCurrencyId: eurCurrency.id,
+        rate: String(rate),
+        originalRate: current.rate,
+        effectiveDate: today,
+        fromCurrency: usdCurrency,
+        toCurrency: eurCurrency
       });
-      return;
+      setShowAddRate(false);
+    } else {
+      setNewRate({ fromCurrencyId: usdCurrency.id, toCurrencyId: eurCurrency.id, rate: String(rate), effectiveDate: today });
+      setEditingRatePair(null);
+      setShowAddRate(true);
     }
+    setPreloadTick(tick => tick + 1);
+  };
 
+  // Changing the source can leave the target invalid (e.g. inactive EUR only pairs with USD).
+  const handleFromCurrencyChange = (value) => {
+    const nextFrom = currencies.find(c => c.id === value);
+    const currentTo = currencies.find(c => c.id === newRate.toCurrencyId);
+    const keepTo = !nextFrom || !currentTo || isRatePairAllowed(nextFrom, currentTo);
+    setNewRate({ ...newRate, fromCurrencyId: value, toCurrencyId: keepTo ? newRate.toCurrencyId : '' });
+  };
+
+  // Persist the pair (both direct and inverse) once every guard has passed
+  const commitRatePairUpdate = async (pair) => {
+    if (!canWriteRates) return;
     try {
-      const result = await updateExchangeRatePair(
-        editingRatePair.fromCurrencyId,
-        editingRatePair.toCurrencyId,
-        editingRatePair.rate,
-        editingRatePair.effectiveDate,
-        marketRateValue.toString()
-      );
-      if (result.error) throw result.error;
+      // Only a changed, non-empty value is sent: untouched or cleared leaves the stored market rate (and the inverse row's) alone.
+      const marketChanged = pair.marketRate !== undefined && pair.marketRate !== '' && pair.marketRate !== null
+        && String(pair.marketRate) !== String(pair.originalMarketRate ?? '');
+      const result = pair.isDerived
+        // A derived pair has ONE row (USD->EUR is never derived): updating needs both legs, so editing it is
+        // "set my own rate" = the create path, which supersedes the derived rows and writes both legs.
+        ? await saveExchangeRatePair({
+          fromCurrencyId: pair.fromCurrencyId,
+          toCurrencyId: pair.toCurrencyId,
+          rate: pair.rate,
+          effectiveDate: pair.effectiveDate,
+          ...(marketChanged && { marketRate: pair.marketRate })
+        })
+        : await updateExchangeRatePair(
+          pair.fromCurrencyId,
+          pair.toCurrencyId,
+          pair.rate,
+          pair.effectiveDate,
+          ...(marketChanged ? [{ marketRate: pair.marketRate }] : [])
+        );
+      if (result?.error) throw result.error;
 
       await loadExchangeRates();
-      await loadProfitWarnings();
       setEditingRatePair(null);
       toast({
         title: language === 'es' ? 'Par de tasas actualizado' : 'Rate pair updated',
@@ -1320,23 +1346,23 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
               <div className="text-sm text-blue-800">
                 {language === 'es' ? (
                   <>
-                    <strong>Tasas duales:</strong> La <span className="font-semibold text-amber-700">tasa de mercado</span> es el costo interno (lo que pagas).
-                    La <span className="font-semibold text-green-700">tasa pública</span> es lo que ven los clientes.
+                    <strong>Ejemplo:</strong> Si 1 USD = 430 CUP, ingresa 430 como tasa.
+                    El sistema creará automáticamente la tasa inversa (1 CUP = 0.0023 USD).
                     <br />
-                    <span className="text-blue-600 mt-1 block">La diferencia es tu margen de ganancia. Si la tasa de mercado queda vacía, se usa la tasa pública.</span>
+                    <span className="text-blue-600 mt-1 block">Solo se permite una tasa por par de monedas.</span>
                   </>
                 ) : (
                   <>
-                    <strong>Dual rates:</strong> The <span className="font-semibold text-amber-700">market rate</span> is your internal cost (what you pay).
-                    The <span className="font-semibold text-green-700">public rate</span> is what customers see.
+                    <strong>Example:</strong> If 1 USD = 430 CUP, enter 430 as the rate.
+                    The system will automatically create the inverse rate (1 CUP = 0.0023 USD).
                     <br />
-                    <span className="text-blue-600 mt-1 block">The difference is your profit margin. If market rate is empty, it uses the public rate.</span>
+                    <span className="text-blue-600 mt-1 block">Only one rate per currency pair is allowed.</span>
                   </>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
               <div>
                 <label className="block text-sm font-medium mb-1">
                   {t('settings.financial.fromCurrency')}
@@ -1368,6 +1394,39 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                 </select>
               </div>
               <div>
+                <label htmlFor="new-rate-value" className="block text-sm font-medium mb-1">
+                  {t('settings.financial.rate')}
+                </label>
+                <input
+                  id="new-rate-value"
+                  type="number"
+                  step="0.0001"
+                  value={newRate.rate}
+                  onChange={e => setNewRate({ ...newRate, rate: e.target.value })}
+                  placeholder="1.0000"
+                  aria-describedby={[newRateConflicts.length ? 'new-rate-coherence' : '', touchesBizumRate(fromCurrency?.code, toCurrency?.code) ? 'new-rate-bizum-note' : ''].filter(Boolean).join(' ') || undefined}
+                  className="input-style w-full"
+                />
+              </div>
+              {canWriteRates && (
+                <div>
+                  <label htmlFor="new-market-rate" className="block text-sm font-medium mb-1">
+                    {t('settings.financial.marketRate')}
+                  </label>
+                  <input
+                    id="new-market-rate"
+                    type="number"
+                    step="0.0001"
+                    min="0"
+                    value={newRate.marketRate ?? ''}
+                    onChange={e => setNewRate({ ...newRate, marketRate: e.target.value })}
+                    aria-describedby="new-market-rate-hint"
+                    className="input-style w-full"
+                  />
+                  <p id="new-market-rate-hint" className="text-xs text-gray-500 mt-1">{t('settings.financial.marketRateHint')}</p>
+                </div>
+              )}
+              <div>
                 <label className="block text-sm font-medium mb-1">
                   {t('settings.financial.effectiveDate')}
                 </label>
@@ -1380,40 +1439,11 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
               </div>
             </div>
 
-            {/* Dual rates: Market Rate and Public Rate */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label className="block text-sm font-medium mb-1 text-amber-700">
-                  {language === 'es' ? 'Tasa de Mercado (Costo Interno)' : 'Market Rate (Internal Cost)'}
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={newRate.marketRate}
-                  onChange={e => setNewRate({ ...newRate, marketRate: e.target.value })}
-                  placeholder={language === 'es' ? 'Opcional - Lo que pagas' : 'Optional - What you pay'}
-                  className="input-style w-full border-amber-300 focus:border-amber-500"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  {language === 'es' ? 'Si está vacío, se usa la tasa pública' : 'If empty, uses public rate'}
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 text-green-700">
-                  {language === 'es' ? 'Tasa Pública (Para Clientes)' : 'Public Rate (For Customers)'} *
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={newRate.rate}
-                  onChange={e => setNewRate({ ...newRate, rate: e.target.value })}
-                  placeholder="1.0000"
-                  className="input-style w-full border-green-300 focus:border-green-500"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  {language === 'es' ? 'Lo que ven los clientes' : 'What customers see'}
-                </p>
-              </div>
+            <div className="mb-4 space-y-2">
+              <RateCoherenceNotice id="new-rate-coherence" conflicts={newRateConflicts} t={t} baseCode={baseCode} />
+              {touchesBizumRate(fromCurrency?.code, toCurrency?.code) && (
+                <p id="new-rate-bizum-note" className="text-sm text-gray-800">{t('settings.financial.coherence.bizumNote')}</p>
+              )}
             </div>
 
             {/* Visual preview of the rate and its inverse */}
@@ -1425,58 +1455,16 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-green-50 border border-green-200 rounded p-2">
-                    <span className="text-xs text-green-600 block mb-1">{language === 'es' ? 'Tasa pública' : 'Public rate'}</span>
                     <span className="font-mono text-green-800">
                       1 {fromCurrency.code} = {parseFloat(newRate.rate).toFixed(4)} {toCurrency.code}
                     </span>
                   </div>
-                  {newRate.marketRate && (
-                    <div className="bg-amber-50 border border-amber-200 rounded p-2">
-                      <span className="text-xs text-amber-600 block mb-1">{language === 'es' ? 'Tasa de mercado' : 'Market rate'}</span>
-                      <span className="font-mono text-amber-800">
-                        1 {fromCurrency.code} = {parseFloat(newRate.marketRate).toFixed(4)} {toCurrency.code}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Profit margin calculation */}
-                {newRate.marketRate && parseFloat(newRate.marketRate) > 0 && (
-                  <div className={`mt-3 p-2 rounded ${
-                    parseFloat(newRate.rate) < parseFloat(newRate.marketRate)
-                      ? 'bg-red-100 border border-red-300'
-                      : parseFloat(newRate.rate) === parseFloat(newRate.marketRate)
-                        ? 'bg-yellow-100 border border-yellow-300'
-                        : 'bg-green-100 border border-green-300'
-                  }`}>
-                    <span className="text-sm font-medium">
-                      {language === 'es' ? 'Margen de ganancia: ' : 'Profit margin: '}
-                      <span className={`font-bold ${
-                        parseFloat(newRate.rate) < parseFloat(newRate.marketRate)
-                          ? 'text-red-700'
-                          : parseFloat(newRate.rate) === parseFloat(newRate.marketRate)
-                            ? 'text-yellow-700'
-                            : 'text-green-700'
-                      }`}>
-                        {(((parseFloat(newRate.rate) - parseFloat(newRate.marketRate)) / parseFloat(newRate.marketRate)) * 100).toFixed(2)}%
-                      </span>
+                  <div className="bg-blue-50 border border-blue-200 rounded p-2">
+                    <span className="font-mono text-blue-800">
+                      1 {toCurrency.code} = {inverseRate?.toFixed(6)} {fromCurrency.code}
                     </span>
-                    {parseFloat(newRate.rate) < parseFloat(newRate.marketRate) && (
-                      <span className="text-xs text-red-600 block mt-1">
-                        {language === 'es' ? '⚠️ PÉRDIDA: Tasa pública menor que tasa de mercado' : '⚠️ LOSS: Public rate is below market rate'}
-                      </span>
-                    )}
-                    {parseFloat(newRate.rate) === parseFloat(newRate.marketRate) && (
-                      <span className="text-xs text-yellow-600 block mt-1">
-                        {language === 'es' ? '⚠️ Sin margen de ganancia' : '⚠️ No profit margin'}
-                      </span>
-                    )}
+                    <span className="text-xs text-blue-600 ml-2">({language === 'es' ? 'inversa automática' : 'auto inverse'})</span>
                   </div>
-                )}
-
-                <div className="mt-3 text-xs text-gray-500">
-                  <span>{language === 'es' ? 'Tasa inversa automática: ' : 'Auto inverse rate: '}</span>
-                  <span className="font-mono">1 {toCurrency.code} = {inverseRate?.toFixed(6)} {fromCurrency.code}</span>
                 </div>
               </div>
             )}
@@ -1519,23 +1507,10 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
               </span>
             </h4>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="block text-sm font-medium mb-1 text-amber-700">
-                  {language === 'es' ? 'Tasa de Mercado (Costo)' : 'Market Rate (Cost)'}
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={editingRatePair.marketRate}
-                  onChange={e => setEditingRatePair({ ...editingRatePair, marketRate: e.target.value })}
-                  placeholder="1.0000"
-                  className="input-style w-full border-amber-300"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 text-green-700">
-                  {language === 'es' ? 'Tasa Pública' : 'Public Rate'} (1 {editingRatePair.fromCurrency?.code} = ? {editingRatePair.toCurrency?.code})
+                <label htmlFor="edit-rate-value" className="block text-sm font-medium mb-1">
+                  {language === 'es' ? 'Nueva Tasa' : 'New Rate'} (1 {editingRatePair.fromCurrency?.code} = ? {editingRatePair.toCurrency?.code})
                 </label>
                 <input
                   id="edit-rate-value"
@@ -1544,7 +1519,8 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                   value={editingRatePair.rate}
                   onChange={e => setEditingRatePair({ ...editingRatePair, rate: e.target.value })}
                   placeholder="1.0000"
-                  className="input-style w-full border-green-300"
+                  aria-describedby={[editRateConflicts.length ? 'edit-rate-coherence' : '', touchesBizumRate(editingRatePair.fromCurrency?.code, editingRatePair.toCurrency?.code) ? 'edit-rate-bizum-note' : ''].filter(Boolean).join(' ') || undefined}
+                  className="input-style w-full"
                 />
               </div>
               {canWriteRates && (
@@ -1578,45 +1554,24 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
               </div>
             </div>
 
-            {/* Preview of changes with profit margin */}
+            {/* Preview of changes */}
             {editingRatePair.rate && (
               <div className="bg-white border border-amber-200 rounded-lg p-3 mb-4">
                 <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                   <ArrowRightLeft className="h-4 w-4 text-amber-600" />
                   {language === 'es' ? 'Vista previa de cambios:' : 'Preview of changes:'}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-amber-50 border border-amber-200 rounded p-2">
-                    <span className="text-xs text-amber-600 block mb-1">{language === 'es' ? 'Mercado' : 'Market'}</span>
-                    <span className="font-mono text-amber-800">
-                      {parseFloat(editingRatePair.marketRate || editingRatePair.rate).toFixed(4)}
-                    </span>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-green-50 border border-green-200 rounded p-2">
-                    <span className="text-xs text-green-600 block mb-1">{language === 'es' ? 'Pública' : 'Public'}</span>
                     <span className="font-mono text-green-800">
-                      {parseFloat(editingRatePair.rate).toFixed(4)}
+                      1 {editingRatePair.fromCurrency?.code} = {parseFloat(editingRatePair.rate).toFixed(4)} {editingRatePair.toCurrency?.code}
                     </span>
                   </div>
-                  {editingRatePair.marketRate && parseFloat(editingRatePair.marketRate) > 0 && (
-                    <div className={`rounded p-2 ${
-                      parseFloat(editingRatePair.rate) < parseFloat(editingRatePair.marketRate)
-                        ? 'bg-red-100 border border-red-300'
-                        : parseFloat(editingRatePair.rate) === parseFloat(editingRatePair.marketRate)
-                          ? 'bg-yellow-100 border border-yellow-300'
-                          : 'bg-blue-50 border border-blue-200'
-                    }`}>
-                      <span className="text-xs block mb-1">{language === 'es' ? 'Margen' : 'Margin'}</span>
-                      <span className="font-mono font-bold">
-                        {(((parseFloat(editingRatePair.rate) - parseFloat(editingRatePair.marketRate)) / parseFloat(editingRatePair.marketRate)) * 100).toFixed(2)}%
-                      </span>
-                    </div>
-                  )}
-                  <div className="bg-gray-50 border border-gray-200 rounded p-2">
-                    <span className="text-xs text-gray-600 block mb-1">{language === 'es' ? 'Inversa automática' : 'Auto inverse'}</span>
-                    <span className="font-mono text-gray-700 text-sm">
+                  <div className="bg-blue-50 border border-blue-200 rounded p-2">
+                    <span className="font-mono text-blue-800">
                       1 {editingRatePair.toCurrency?.code} = {(1 / parseFloat(editingRatePair.rate)).toFixed(6)} {editingRatePair.fromCurrency?.code}
                     </span>
+                    <span className="text-xs text-blue-600 ml-2">({language === 'es' ? 'inversa automática' : 'auto inverse'})</span>
                   </div>
                 </div>
               </div>
@@ -1649,44 +1604,20 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
           </div>
         )}
 
-        {/* Profit Warnings Section */}
-        {profitWarnings.length > 0 && (
-          <div className="bg-red-50 border border-red-300 rounded-lg p-4 mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <AlertTriangle className="h-5 w-5 text-red-600" />
-              <h4 className="font-semibold text-red-800">
-                {language === 'es' ? 'Alertas de Margen de Ganancia' : 'Profit Margin Alerts'}
-              </h4>
+        {sessionExpired && (
+          <div role="alert" className="mb-4 p-4 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex items-start gap-2 flex-1 text-amber-900 text-sm">
+              <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+              <span>{t('settings.financial.sessionExpired')}</span>
             </div>
-            <div className="space-y-2">
-              {profitWarnings.map((warning, idx) => (
-                <div
-                  key={idx}
-                  className={`p-2 rounded text-sm ${
-                    warning.warning_level === 'critical' ? 'bg-red-200 text-red-900' :
-                    warning.warning_level === 'danger' ? 'bg-orange-200 text-orange-900' :
-                    'bg-yellow-200 text-yellow-900'
-                  }`}
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="font-medium">
-                      {warning.from_currency} → {warning.to_currency}
-                    </span>
-                    <span className="font-mono text-xs">
-                      {language === 'es' ? 'Mercado' : 'Market'}: {Number(warning.market_rate).toFixed(4)} |
-                      {language === 'es' ? ' Público' : ' Public'}: {Number(warning.public_rate).toFixed(4)} |
-                      {language === 'es' ? ' Margen' : ' Margin'}: {warning.spread_percent}%
-                    </span>
-                  </div>
-                  <p className="text-xs mt-1 font-semibold">
-                    {warning.warning_level === 'critical' && '🔴 '}
-                    {warning.warning_level === 'danger' && '🟠 '}
-                    {warning.warning_level === 'warning' && '🟡 '}
-                    {warning.warning_message}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <Button
+              onClick={handleRetryAfterSessionExpired}
+              disabled={refreshingSession}
+              variant="outline"
+              className="h-9 px-3"
+            >
+              <span>{t('settings.financial.sessionExpiredRetry')}</span>
+            </Button>
           </div>
         )}
 
@@ -1728,78 +1659,34 @@ const SettingsPageFinancial = ({ localFinancial, setLocalFinancial }) => {
                       )}
                     </div>
 
-                    {/* Dual rates display */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                      {/* Market Rate (internal cost) */}
-                      <div className="bg-amber-50 border border-amber-200 rounded p-2">
-                        <span className="text-xs text-amber-600 block mb-1">
-                          {language === 'es' ? 'Tasa Mercado (Costo)' : 'Market Rate (Cost)'}
-                        </span>
-                        <span className="font-mono text-amber-800">
-                          {pair.directRate.market_rate
-                            ? Number(pair.directRate.market_rate).toFixed(4)
-                            : Number(pair.directRate.rate).toFixed(4)
-                          }
-                        </span>
-                      </div>
-
-                      {/* Public Rate (customer facing) */}
+                    {/* Direct rate */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className="bg-green-50 border border-green-200 rounded p-2">
                         <span className="text-xs text-green-600 block mb-1">
-                          {language === 'es' ? 'Tasa Pública' : 'Public Rate'}
+                          {language === 'es' ? 'Tasa directa' : 'Direct rate'}
                         </span>
                         <span className="font-mono text-green-800">
-                          {Number(pair.directRate.rate).toFixed(4)}
+                          1 {pair.fromCurrency?.code} = {Number(pair.directRate.rate).toFixed(4)} {pair.toCurrency?.code}
                         </span>
                       </div>
 
-                      {/* Profit Margin */}
-                      {pair.directRate.market_rate && (
-                        <div className={`rounded p-2 ${
-                          Number(pair.directRate.rate) < Number(pair.directRate.market_rate)
-                            ? 'bg-red-100 border border-red-300'
-                            : Number(pair.directRate.rate) === Number(pair.directRate.market_rate)
-                              ? 'bg-yellow-100 border border-yellow-300'
-                              : 'bg-blue-50 border border-blue-200'
-                        }`}>
-                          <span className={`text-xs block mb-1 ${
-                            Number(pair.directRate.rate) < Number(pair.directRate.market_rate)
-                              ? 'text-red-600'
-                              : Number(pair.directRate.rate) === Number(pair.directRate.market_rate)
-                                ? 'text-yellow-600'
-                                : 'text-blue-600'
-                          }`}>
-                            {language === 'es' ? 'Margen' : 'Margin'}
+                      {/* Inverse rate (a derived pair shows its single rate: the inverse is just 1/rate) */}
+                      {pair.directRate.is_derived ? null : pair.inverseRate ? (
+                        <div className="bg-blue-50 border border-blue-200 rounded p-2">
+                          <span className="text-xs text-blue-600 block mb-1">
+                            {language === 'es' ? 'Tasa inversa' : 'Inverse rate'}
                           </span>
-                          <span className={`font-mono font-bold ${
-                            Number(pair.directRate.rate) < Number(pair.directRate.market_rate)
-                              ? 'text-red-700'
-                              : Number(pair.directRate.rate) === Number(pair.directRate.market_rate)
-                                ? 'text-yellow-700'
-                                : 'text-blue-800'
-                          }`}>
-                            {(((Number(pair.directRate.rate) - Number(pair.directRate.market_rate)) / Number(pair.directRate.market_rate)) * 100).toFixed(2)}%
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Inverse rate */}
-                      {pair.inverseRate ? (
-                        <div className="bg-gray-50 border border-gray-200 rounded p-2">
-                          <span className="text-xs text-gray-600 block mb-1">
-                            {language === 'es' ? 'Inversa' : 'Inverse'}
-                          </span>
-                          <span className="font-mono text-gray-700 text-sm">
+                          <span className="font-mono text-blue-800">
                             1 {pair.toCurrency?.code} = {Number(pair.inverseRate.rate).toFixed(6)} {pair.fromCurrency?.code}
                           </span>
                         </div>
                       ) : (
-                        <div className="bg-gray-50 border border-gray-200 rounded p-2">
-                          <span className="text-xs text-gray-500 block mb-1">
-                            {language === 'es' ? 'Inversa' : 'Inverse'}
+                        <div className="bg-amber-50 border border-amber-200 rounded p-2">
+                          <span className="text-xs text-amber-600 block mb-1">
+                            {language === 'es' ? 'Tasa inversa' : 'Inverse rate'}
                           </span>
-                          <span className="text-gray-400 text-sm">
-                            {language === 'es' ? 'No config.' : 'Not set'}
+                          <span className="text-amber-700 text-sm">
+                            {language === 'es' ? 'No configurada' : 'Not configured'}
                           </span>
                         </div>
                       )}

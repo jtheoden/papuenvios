@@ -675,8 +675,6 @@ export const getAllExchangeRates = async () => {
       .select(`
         id,
         rate,
-        market_rate,
-        rate_type,
         effective_date,
         updated_at,
         is_active,
@@ -832,17 +830,12 @@ export const saveExchangeRate = async (rateData) => {
       throw createValidationError({ rate: 'Rate must be a valid number' }, 'Invalid rate format');
     }
 
-    // market_rate defaults to rate if not provided
-    const publicRate = parseFloat(rateData.rate);
-    const marketRate = rateData.marketRate ? parseFloat(rateData.marketRate) : publicRate;
-
     const { data, error } = await supabase
       .from('exchange_rates')
       .upsert({
         from_currency_id: rateData.fromCurrencyId,
         to_currency_id: rateData.toCurrencyId,
-        rate: publicRate,
-        market_rate: marketRate,
+        rate: parseFloat(rateData.rate),
         effective_date: rateData.effectiveDate || new Date().toISOString().split('T')[0],
         is_active: true,
         ...(rateData.marketRate !== undefined && { market_rate: rateData.marketRate })
@@ -1021,13 +1014,12 @@ const updateActiveRateRow = async (fromCurrencyId, toCurrencyId, values) => {
  * Update exchange rate pair - updates both direct and inverse rate (ADMIN ONLY)
  * @param {string} fromCurrencyId - From currency UUID
  * @param {string} toCurrencyId - To currency UUID
- * @param {number} newRate - New public exchange rate value (for direct rate, inverse is calculated)
+ * @param {number} newRate - New exchange rate value (for direct rate, inverse is calculated)
  * @param {string} [effectiveDate] - Effective date (defaults to today)
- * @param {number} [newMarketRate] - New market rate value (internal cost, optional)
  * @returns {Promise<{updatedCount: number}>} Number of rates updated
  * @throws {AppError} DB_ERROR on failure
  */
-export const updateExchangeRatePair = async (fromCurrencyId, toCurrencyId, newRate, effectiveDate, newMarketRate) => {
+export const updateExchangeRatePair = async (fromCurrencyId, toCurrencyId, newRate, effectiveDate, options = {}) => {
   try {
     if (!fromCurrencyId || !toCurrencyId) {
       throw createValidationError({
@@ -1041,14 +1033,14 @@ export const updateExchangeRatePair = async (fromCurrencyId, toCurrencyId, newRa
     }
 
     const rate = parseFloat(newRate);
-    const marketRate = newMarketRate ? parseFloat(newMarketRate) : rate;
     const inverseRate = 1 / rate;
-    const inverseMarketRate = 1 / marketRate;
+    const market = parseMarketRate(options?.marketRate);
+    assertMarketNotAboveRate(rate, market);
     const effDate = effectiveDate || new Date().toISOString().split('T')[0];
 
     const { data: previousDirectRows, error: previousDirectError } = await supabase
       .from('exchange_rates')
-      .update({ rate: rate, market_rate: marketRate, effective_date: effDate })
+      .select('id, from_currency_id, to_currency_id, rate, effective_date, market_rate')
       .eq('from_currency_id', fromCurrencyId)
       .eq('to_currency_id', toCurrencyId)
       .eq('is_active', true);
@@ -1072,12 +1064,10 @@ export const updateExchangeRatePair = async (fromCurrencyId, toCurrencyId, newRa
     }
 
     // Update inverse rate (to→from)
-    const { error: inverseError } = await supabase
-      .from('exchange_rates')
-      .update({ rate: inverseRate, market_rate: inverseMarketRate, effective_date: effDate })
-      .eq('from_currency_id', toCurrencyId)
-      .eq('to_currency_id', fromCurrencyId)
-      .eq('is_active', true);
+    const { data: inverseRows, error: inverseError } = await updateActiveRateRow(
+      toCurrencyId, fromCurrencyId,
+      { rate: inverseRate, effective_date: effDate, ...(market !== undefined && { market_rate: inverseRate }) }
+    );
 
     // An inverse that errors or matches no active row leaves the pair inconsistent: put the direct rate back.
     if (inverseError || !inverseRows || inverseRows.length === 0) {
