@@ -1679,315 +1679,47 @@
       "whatsapp": "WhatsApp number for notifications",
       "adminEmail": "Admin email for notifications"
     },
-    "content": {
-      "homeFeatures": "Home Page Features",
-      "homeFeaturesHint": "Configure the feature cards shown on the home page",
-      "addFeature": "Add Feature",
-      "featureTitle": "Title",
-      "featureDescription": "Description",
-      "featureIcon": "Icon",
-      "featureNavigateTo": "Navigate to",
-      "featureAdminOnly": "Admins only",
-      "featureActive": "Active",
-      "featureInactive": "Inactive",
-      "featureRemoved": "Feature removed",
-      "confirmDeleteFeature": "Delete this feature?",
-      "navDashboard": "Dashboard",
-      "navAdmin": "Administration",
-      "navVendor": "Vendor",
-      "navCart": "Cart",
-      "featureSaved": "Features saved",
-      "publications": "Publications & Guides",
-      "publicationsHint": "Create articles with text, images and videos to guide users",
-      "addPublication": "Add Publication",
-      "pubTitle": "Title",
-      "pubContent": "Content",
-      "pubCoverImage": "Cover image",
-      "pubVideoUrl": "Video URL (YouTube/Vimeo)",
-      "pubCategory": "Category",
-      "pubSaved": "Publications saved",
-      "pubRemoved": "Publication removed",
-      "pubSaveFailed": "Could not save {n} publication(s). Please review the form and try again.",
-      "pubSaveFailedList": "Affected: {titles}.",
-      "pubMissingOnServer": "These publications were not found or you do not have permission to modify them: {titles}. They were kept in the form.",
-      "pubLoadFailed": "Could not refresh the publications list. Your form data was kept.",
-      "pubUntitled": "(untitled)"
+    "business": {
+      "title": "Business Status",
+      "subtitle": "Control whether customers can place orders",
+      "open": "Business Open",
+      "closed": "Business Closed",
+      "openDescription": "Customers can place orders",
+      "closedDescription": "Orders are paused",
+      "openBusiness": "Open Business",
+      "closeBusiness": "Close Business",
+      "closedMessageEs": "Closed message (Spanish)",
+      "closedMessageEn": "Closed message (English)",
+      "expectedReopen": "Expected reopen (optional)",
+      "lastClosed": "Last closed",
+      "confirmClose": "Close business?",
+      "confirmCloseMessage": "Customers will see a closed message and won't be able to place new orders until you reopen.",
+      "businessOpened": "Business Open!",
+      "businessOpenedMessage": "Customers can place orders again",
+      "businessClosed": "Business Closed",
+      "businessClosedMessage": "Customers will see the closed message",
+      "saveMessages": "Save Messages",
+      "globalPricing": "Global Pricing",
+      "globalPricingSubtitle": "Multiplier that affects all product prices in orders",
+      "currentMultiplier": "Current Multiplier",
+      "noAdjustment": "No price adjustment",
+      "priceIncrease": "{percent}% increase",
+      "priceDiscount": "{percent}% discount",
+      "newMultiplier": "New multiplier",
+      "multiplierExample": "Example: 1.1 = +10%, 0.9 = -10%, 1.0 = no change",
+      "applyToOrders": "Apply to Orders",
+      "applyToCombos": "Apply to Combos",
+      "importantNote": "Important note",
+      "multiplierNote": "This multiplier affects product prices in orders. Remittances use their own exchange rates and are not affected.",
+      "savePricing": "Save Pricing",
+      "confirmPricing": "Update pricing?",
+      "confirmPricingMessage": "All product prices in orders will be multiplied by {multiplier}x. This change is immediate.",
+      "pricingUpdated": "Pricing Updated",
+      "changeHistory": "Change history",
+      "restrictedAccess": "Restricted Access",
+      "superAdminOnly": "Only Super Administrators can access this configuration."
     },
-    "saveSuccess": "Settings saved successfully",
-    "bizum": {
-      "title": "Bizum",
-      "intro": "Configure the Bizum parameters, the EUR rate and the receiving accounts. Turning Bizum on or off is done with the payment method switches.",
-      "retry": "Retry",
-      "loadError": "The Bizum section could not be loaded. Zelle management is not affected.",
-      "range": "Range: {min} – {max}",
-      "defaultValue": "Recommended: {default}",
-      "restore": "Restore recommended value",
-      "units": {
-        "percent": "%",
-        "minutes": "minutes",
-        "hours": "hours",
-        "count": "units",
-        "years": "years",
-        "eur": "EUR"
-      },
-      "fields": {
-        "default_spread_pct": {
-          "label": "Default spread",
-          "help": "Bizum spread added to the central USD → EUR rate from Financial Settings. It is the only spread: changing it moves new quotes immediately."
-        },
-        "quote_validity_minutes": {
-          "label": "Quote validity",
-          "help": "How long the customer can pay with the quoted rate."
-        },
-        "quote_grace_hours": {
-          "label": "Grace after quote expiry",
-          "help": "Hours after expiry during which the payment is flagged as late instead of rejected."
-        },
-        "fx_warn_hours": {
-          "label": "Stale rate warning",
-          "help": "Hours since the effective date (day the rate was saved in Financial Settings, counted from 00:00 UTC) from which the amber warning is shown. Re-saving the rate today refreshes it; reactivating an old rate does not. Must be lower than the block threshold."
-        },
-        "fx_block_hours": {
-          "label": "Stale rate block",
-          "help": "Hours since the effective date (day the rate was saved in Financial Settings, counted from 00:00 UTC) from which Bizum stops being offered. Re-saving the rate today refreshes it; reactivating an old rate does not. Must be higher than the warning threshold."
-        },
-        "fx_max_change_pct": {
-          "label": "Largest change without confirmation",
-          "help": "No longer applied: the rate is loaded in Financial Settings and that load has no large-change confirmation. Kept for compatibility."
-        },
-        "default_per_operation_limit": {
-          "label": "Suggested per-operation limit",
-          "help": "Value suggested when creating an account; the real limit is set on each account."
-        },
-        "remittance_warn_hours": {
-          "label": "Remittance without proof: warning",
-          "help": "Hours without proof after which a warning is raised. Must be lower than the expiry."
-        },
-        "remittance_expire_hours": {
-          "label": "Remittance without proof: expiry",
-          "help": "Hours without proof after which the Bizum remittance expires. Must be higher than the warning."
-        },
-        "max_unpaid_ops_per_user": {
-          "label": "Unpaid operations per user",
-          "help": "Maximum Bizum operations awaiting payment per user."
-        },
-        "max_open_quotes_per_user": {
-          "label": "Open quotes per user",
-          "help": "Maximum active quotes per user."
-        },
-        "max_quotes_per_hour": {
-          "label": "Quotes per hour",
-          "help": "Maximum quotes a user can generate per hour."
-        },
-        "proof_retention_years": {
-          "label": "Proof retention",
-          "help": "Informative only: nothing deletes proofs automatically."
-        }
-      },
-      "validation": {
-        "required": "This field is required.",
-        "range": "Must be between {min} and {max}.",
-        "integer": "Must be a whole number.",
-        "decimals": "At most {decimals} decimals are allowed.",
-        "windowOrder": "Must be greater than the warning value."
-      },
-      "settings": {
-        "title": "Bizum parameters",
-        "intro": "Every value is validated on the server. Only the parameters you change are sent.",
-        "save": "Save parameters",
-        "saving": "Saving...",
-        "saved": "Parameters saved",
-        "savedDescription": "The new values are now in effect."
-      },
-      "accounts": {
-        "title": "Bizum accounts",
-        "intro": "Receiving accounts for payments. They cannot be deleted: deactivate them to keep the history.",
-        "create": "New account",
-        "edit": "Edit",
-        "empty": "No Bizum accounts configured. Create one to start.",
-        "activate": "Activate",
-        "deactivate": "Deactivate",
-        "active": "Active",
-        "inactive": "Inactive",
-        "createTitle": "New Bizum account",
-        "editTitle": "Edit Bizum account",
-        "formDescription": "The phone must use the international format, for example +34612345678.",
-        "limitHelp": "0 means no cap. Maximum amount per operation in EUR.",
-        "phoneHelp": "E.164 format: a + sign and 8 to 15 digits.",
-        "forProducts": "Available for products",
-        "forRemittances": "Available for remittances",
-        "saving": "Saving...",
-        "saved": "Account saved",
-        "statusChanged": "Account status updated",
-        "fields": {
-          "account_name": "Account name",
-          "holder_name": "Holder",
-          "phone": "Phone",
-          "bank_name": "Bank",
-          "is_active": "Account active",
-          "for_products": "For products",
-          "for_remittances": "For remittances",
-          "priority_order": "Priority (lower first)",
-          "per_operation_limit": "Per-operation limit (EUR)",
-          "notes": "Notes",
-          "noCap": "No cap"
-        },
-        "validation": {
-          "required": "This field is required.",
-          "tooLong": "The text is too long.",
-          "invalid": "Enter a phone in international format, for example +34612345678.",
-          "integer": "Must be a whole number.",
-          "range": "Must be an amount between 0 and 99999999.99.",
-          "decimals": "At most 2 decimals are allowed."
-        },
-        "deactivateConfirm": {
-          "title": "Deactivate account",
-          "message": "The account will no longer be assigned to new payments. Existing operations keep their history. You can activate it again.",
-          "confirm": "Deactivate"
-        },
-        "activateConfirm": {
-          "title": "Activate account",
-          "message": "The account can be assigned to new payments again.",
-          "confirm": "Activate"
-        },
-        "discardDraftWarning": "You have unsaved changes on this account; they will be discarded when it is deactivated."
-      },
-      "errors": {
-        "forbidden": "You do not have permission for this action.",
-        "invalidPatch": "There are no valid changes to save.",
-        "unknownKey": "An unknown parameter was sent.",
-        "outOfRange": "The value is outside the allowed range.",
-        "settingsMissing": "The Bizum parameters are missing in the database. Contact support.",
-        "accountNoDelete": "Bizum accounts cannot be deleted; deactivate it instead.",
-        "accountImmutable": "That account field cannot be changed.",
-        "phoneDuplicate": "An account with that phone already exists.",
-        "phoneInvalid": "The phone is not in a valid international format.",
-        "limitInvalid": "The per-operation limit cannot be negative.",
-        "accountNameLength": "The account name must be 1 to 120 characters.",
-        "holderNameLength": "The holder must be 1 to 120 characters.",
-        "bankNameLength": "The bank allows at most 120 characters.",
-        "notesLength": "Notes allow at most 500 characters.",
-        "unknown": "The operation could not be completed. Please try again."
-      },
-      "renderError": "The Bizum section could not be displayed. The rest of the settings remain available."
-    },
-    "fxRate": {
-      "title": "EUR rate",
-      "intro": "USD → EUR rate Bizum is quoted with. It is the central rate from Financial Settings plus the Bizum spread from the parameters; it is view-only here.",
-      "state": {
-        "none": "No rate",
-        "ok": "Current",
-        "warn": "Getting old: update soon",
-        "blocked": "Blocked: Bizum unavailable"
-      },
-      "noneHelp": "There is no active USD → EUR rate. Load an active USD → EUR rate in Financial Settings (exchange rates) to be able to offer Bizum.",
-      "warnHelp": "The rate is {hours} h old. Update it soon in Financial Settings.",
-      "badge": {
-        "ok": "EUR rate: current",
-        "warn": "EUR rate: getting old",
-        "blocked": "EUR rate: blocked",
-        "none": "EUR rate: none"
-      },
-      "sourceCentral": "Central rate (Financial Settings)",
-      "goToFinancial": "Go to Settings > Financial",
-      "blockedHelp": "The rate is not usable (too old or outside the accepted range) and Bizum is blocked until it is fixed in Financial Settings.",
-      "labels": {
-        "source": "Source",
-        "mid": "Mid rate",
-        "spread": "Spread",
-        "effective": "Effective rate",
-        "age": "Age",
-        "thresholds": "Thresholds"
-      },
-      "age": "{hours} h",
-      "thresholds": "Warning from {warn} h · block from {block} h",
-      "errors": {
-        "forbidden": "You do not have permission to load the rate.",
-        "invalidRate": "The mid rate must be between 0.5 and 1.5 with up to 6 decimals.",
-        "invalidSpread": "The spread must be between 0 and 10 with up to 2 decimals.",
-        "invalidSource": "The rate source is not valid.",
-        "noteTooLong": "The note allows at most 500 characters.",
-        "largeChange": "The rate change requires confirmation.",
-        "appendOnly": "Recorded rates cannot be modified.",
-        "managedCentrally": "The USD → EUR rate is managed only in Financial Settings."
-      },
-      "managedCentrally": "The USD → EUR rate is managed only in Financial Settings (exchange rates). The spread and the age thresholds are set in the Bizum parameters.",
-      "generic": {
-        "title": "{from} → {to} exchange rate",
-        "intro": "Current reference rate {from} → {to}. It is the central rate from Financial Settings; it is view-only here.",
-        "state": {
-          "none": "No rate",
-          "ok": "Current",
-          "warn": "Old: update soon",
-          "blocked": "Blocked: not usable"
-        },
-        "noneHelp": "There is no active {from} → {to} rate. Load one in Financial Settings (exchange rates).",
-        "warnHelp": "The rate is {hours} h old. Update it in Financial Settings.",
-        "blockedHelp": "The {from} → {to} rate is too old to be used. Update it in Financial Settings.",
-        "ageNote": "Rate from {hours} h ago. If you need a different one, load it in Financial Settings.",
-        "loadError": "The {from} → {to} rate could not be loaded. Try again; if the problem continues, check your connection.",
-        "retry": "Try again",
-        "labels": {
-          "rate": "Rate"
-        },
-        "managedCentrally": "View-only: the {from} → {to} rate is managed only in Financial Settings (exchange rates).",
-        "badge": {
-          "ok": "{from} → {to} rate: current",
-          "warn": "{from} → {to} rate: old",
-          "blocked": "{from} → {to} rate: blocked",
-          "none": "{from} → {to} rate: no rate"
-        }
-      }
-    },
-    "fxReference": {
-      "title": "External reference (informational)",
-      "check": "Check",
-      "refresh": "Refresh",
-      "retry": "Retry",
-      "idle": "Not checked yet. Use \"Check\" to query the external source.",
-      "loading": "Checking the external source...",
-      "source": "Source: {name} ({domain})",
-      "providerUpdated": "Updated by the provider: {local} (UTC: {utc})",
-      "providerDate": "Provider date: {date}",
-      "providerUnknown": "The provider did not report when it updated this rate.",
-      "fetchedAt": "Checked: {time} (local time)",
-      "age": "Provider data is {hours} h old",
-      "value": "Reference: 1 USD = {rate} EUR (not the operative rate)",
-      "use": "Use as rate",
-      "useHint": "Only preloads the form below; nothing is saved.",
-      "staleTitle": "Outdated data",
-      "stale": "The provider data is {hours} h old (limit {limit} h). It cannot be preloaded; check again later.",
-      "staleUnknown": "The provider did not say when the data was updated, so it cannot be preloaded.",
-      "refreshFailed": "Could not refresh. Showing the previous result.",
-      "missingCurrencies": "Create the USD and EUR currencies before preloading the rate.",
-      "error": {
-        "network": "The external source could not be reached.",
-        "timeout": "The external source did not answer in time.",
-        "invalid_payload": "The external source returned data that cannot be trusted.",
-        "out_of_band": "The external source returned a rate outside the expected range."
-      }
-    },
-    "payments": {
-      "tabs": {
-        "label": "Payment methods",
-        "zelle": "Zelle",
-        "bizum": "Bizum",
-        "iban": "IBAN"
-      },
-      "ibanStatus": {
-        "title": "IBAN transfer (SEPA)",
-        "description": "EUR collection readiness for orders and remittances.",
-        "unavailable": "Unavailable",
-        "blocker": "Activation requires active EUR→USD and EUR→CUP rates, secure IBAN account setup, transfer receipt, and reconciliation. This method remains disabled for orders and remittances."
-      },
-      "ibanAccounts": {
-        "title": "IBAN receiving accounts and limits",
-        "description": "PapuEnvios collection accounts will be managed here (not Cuban beneficiary payout accounts).",
-        "limits": "Per-transfer minimum and maximum limits, configurable per account.",
-        "routing": "Collection priority and independent use for orders and remittances.",
-        "unavailable": "Configuration is not available yet: secure account storage and transfer reconciliation are not implemented. Do not enter bank details here."
-      }
-    }
+    "saveSuccess": "Settings saved successfully"
   },
   "cart": {
     "pricesUpdated": "Exchange rates were updated and a price in your cart changed. Please review the total and confirm again.",

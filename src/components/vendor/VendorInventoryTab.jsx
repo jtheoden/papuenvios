@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, Save, Edit, X, RefreshCw, Percent, DollarSign, Tag, Search, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,18 +65,20 @@ const VendorInventoryTab = ({
   }, [products]);
   const [convertedPreview, setConvertedPreview] = useState(null);
   const [isConverting, setIsConverting] = useState(false);
-  const [previewFailed, setPreviewFailed] = useState(false);
-  // Last price the user can trust, in its own currency: currency switches re-convert from it so round trips stay exact
-  const priceAnchorRef = useRef(null);
-  const currencySwitchSeqRef = useRef(0);
-  const [currencyNote, setCurrencyNote] = useState(null);
-  const [isSwitchingCurrency, setIsSwitchingCurrency] = useState(false);
-  const switchingCurrencyRef = useRef(false);
-  const submittingRef = useRef(false);
-  const [filterName, setFilterName] = useState('');
-  const [filterCategories, setFilterCategories] = useState([]);
-  const [filterExpiry, setFilterExpiry] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [originalCurrencyId, setOriginalCurrencyId] = useState(null); // Track original currency when editing
+
+  // Refs to avoid stale closure in handleInputChange
+  const productFormRef = useRef(null);
+  const originalCurrencyIdRef = useRef(null);
+
+  // Keep refs in sync with state
+  useEffect(() => {
+    productFormRef.current = productForm;
+  }, [productForm]);
+
+  useEffect(() => {
+    originalCurrencyIdRef.current = originalCurrencyId;
+  }, [originalCurrencyId]);
 
   // Find base currency from currencies list
   const systemBaseCurrency = currencies.find(c => c.is_base);
@@ -174,9 +176,54 @@ const VendorInventoryTab = ({
     }
   };
 
-  const handleInputChange = (field, value) => {
+  const handleInputChange = useCallback(async (field, value) => {
+    // Use refs to get current values (avoids stale closure)
+    const currentForm = productFormRef.current;
+    const currentOriginalCurrencyId = originalCurrencyIdRef.current;
+
+    // Special handling for currency changes - convert the price
+    if (field === 'base_currency_id' && currentForm?.basePrice && currentOriginalCurrencyId && value !== currentOriginalCurrencyId) {
+      console.log('[handleInputChange] Currency change detected:', {
+        from: currentOriginalCurrencyId,
+        to: value,
+        currentPrice: currentForm.basePrice
+      });
+      try {
+        const convertedPrice = await convertAmountAsync(
+          parseFloat(currentForm.basePrice),
+          currentOriginalCurrencyId,
+          value
+        );
+        console.log('[handleInputChange] Conversion result:', convertedPrice);
+        if (convertedPrice && !isNaN(convertedPrice)) {
+          setProductForm(prev => ({
+            ...prev,
+            base_currency_id: value,
+            basePrice: convertedPrice.toFixed(2)
+          }));
+          setOriginalCurrencyId(value); // Update original to new currency
+          const newCurrency = getCurrencyById(value);
+          toast({
+            title: language === 'es' ? 'Precio convertido' : 'Price converted',
+            description: language === 'es'
+              ? `Precio actualizado a ${newCurrency?.symbol || ''}${convertedPrice.toFixed(2)} ${newCurrency?.code || ''}`
+              : `Price updated to ${newCurrency?.symbol || ''}${convertedPrice.toFixed(2)} ${newCurrency?.code || ''}`
+          });
+          return;
+        }
+      } catch (error) {
+        console.warn('[handleInputChange] Currency conversion failed:', error);
+        toast({
+          title: language === 'es' ? 'Error de conversión' : 'Conversion error',
+          description: language === 'es'
+            ? 'No se pudo convertir el precio. Ingrese el valor manualmente.'
+            : 'Could not convert price. Please enter the value manually.',
+          variant: 'destructive'
+        });
+      }
+    }
     setProductForm(prev => ({ ...prev, [field]: value }));
-  };
+  }, [convertAmountAsync, getCurrencyById, language]);
 
   // Cross-calculate profit fields when any one changes
   const handleProfitChange = (mode, value) => {
@@ -333,6 +380,8 @@ const VendorInventoryTab = ({
   };
 
   const openNewProductForm = () => {
+    console.log('[openNewProductForm] START - Opening new product form');
+    const defaultCurrencyId = baseCurrencyId || '';
     setProductForm({
       id: null,
       name_es: '',
@@ -340,7 +389,7 @@ const VendorInventoryTab = ({
       description_es: '',
       description_en: '',
       basePrice: '',
-      base_currency_id: baseCurrencyId || '',
+      base_currency_id: defaultCurrencyId,
       category: '',
       stock: '',
       min_stock_alert: '',
@@ -354,50 +403,22 @@ const VendorInventoryTab = ({
       profitAmount: '',
       sellPrice: ''
     });
-    resetPriceAnchor(null);
+    setOriginalCurrencyId(defaultCurrencyId); // Set original currency for new products
     setProductImagePreview(null);
   };
 
   const openEditProductForm = (product) => {
-    // Rows from the public catalog carry no cost fields: reload the admin data instead of
-    // seeding a form that would overwrite them with defaults.
-    if (!hasAdminProductFields(product)) {
-      toast({ title: t('vendor.adminDataPending'), variant: 'destructive' });
-      onProductsRefresh(true);
-      return;
-    }
-
-    // A product's own margin always wins; NULL falls back to category, then global
-    const { value: margin, source: marginSource } = getEffectiveMargin(
-      product.profit_margin,
-      product.category?.id || product.category_id
-    );
-    // A product with a CUP cost opens in CUP (the source of truth), not in the USD derived from it
-    const costCup = product.cost_cup !== null && product.cost_cup !== undefined && cupCurrency
-      ? parseFloat(product.cost_cup)
-      : null;
-    const hasCostCup = costCup !== null;
-    const formPrice = hasCostCup ? costCup : (product.base_price || product.basePrice || '');
-    const formCurrencyId = hasCostCup ? cupCurrency.id : (product.base_currency_id || baseCurrencyId || '');
-    const base = parseFloat(formPrice || 0);
-    resetPriceAnchor(base > 0 ? { amount: base, currencyId: formCurrencyId } : null);
+    console.log('[openEditProductForm] START - Input:', { productId: product.id, productName: product.name_es || product.name });
+    const productCurrencyId = product.base_currency_id || baseCurrencyId || '';
     setProductForm({
       id: product.id,
       name_es: product.name_es || product.name || '',
       name_en: product.name_en || product.name || '',
       description_es: product.description_es || '',
       description_en: product.description_en || '',
-      basePrice: formPrice,
-      hadCostCup: hasCostCup,
-      origPrice: formPrice,
-      origCurrencyId: formCurrencyId,
-      profitMargin: margin,
-      marginSource,
-      marginTouched: marginSource === 'product',
-      profitMode: 'percentage',
-      profitAmount: base > 0 ? (base * margin / 100).toFixed(2) : '',
-      sellPrice: base > 0 ? (base * (1 + margin / 100)).toFixed(2) : '',
-      base_currency_id: formCurrencyId,
+      basePrice: product.base_price || product.basePrice || '',
+      profitMargin: product.profit_margin || 40,
+      base_currency_id: productCurrencyId,
       category: product.category?.id || product.category_id || '',
       stock: product.stock || '',
       min_stock_alert: product.min_stock_alert || '',
@@ -406,6 +427,7 @@ const VendorInventoryTab = ({
       image: product.image_url || product.image_file || product.image || '',
       sku: product.sku || ''
     });
+    setOriginalCurrencyId(productCurrencyId); // Track original currency for conversion
     setProductImagePreview(product.image_url || product.image_file || product.image || null);
   };
 
@@ -481,43 +503,17 @@ const VendorInventoryTab = ({
         return;
       }
 
-      // Convert price to base currency if different
-      let normalizedPrice = parseFloat(productForm.basePrice);
-      let finalCurrencyId = productForm.base_currency_id;
+      console.log('[handleSubmitProduct] Category validated:', { categoryId: category.id, categoryName: category.name_es });
+
+      // Keep the product in its selected currency (don't force convert to base)
+      const normalizedPrice = parseFloat(productForm.basePrice);
+      const finalCurrencyId = productForm.base_currency_id;
       const inputCurrency = getCurrencyById(productForm.base_currency_id);
 
-      // undefined = leave cost_cup untouched (also keeps the payload valid before the migration is applied)
-      let costCup;
-
-      // Editing other fields must not reprice: an unchanged cost and currency sends neither base_price nor cost_cup
-      // (compared at 2 decimals, like cost_cup: a sub-cent retype would otherwise reprice base_price while cost_cup stays equal)
-      const costUnchanged = Boolean(productForm.id)
-        && round2(parseFloat(productForm.basePrice)) === round2(parseFloat(productForm.origPrice))
-        && productForm.base_currency_id === productForm.origCurrencyId;
-
-      if (!costUnchanged && productForm.base_currency_id !== systemBaseCurrencyId) {
-        try {
-          // A saved price: converted with the rate read live, never the cached display rate.
-          if (isCostInCup(productForm.base_currency_id)) {
-            costCup = round2(parseFloat(productForm.basePrice));
-            normalizedPrice = await costCupToBase(costCup, productForm.base_currency_id);
-          } else {
-            const liveRate = await getLiveConversionRate(productForm.base_currency_id, systemBaseCurrencyId);
-            normalizedPrice = parseFloat(productForm.basePrice) * liveRate;
-            if (!Number.isFinite(normalizedPrice)) throw new Error('No valid exchange rate available');
-          }
-          finalCurrencyId = systemBaseCurrencyId;
-        } catch (convError) {
-          // Never persist a number typed in one currency under another: abort and keep the form open
-          console.warn('[handleSubmitProduct] Conversion failed, save aborted:', convError);
-          toast({
-            title: t('common.error'),
-            description: t('vendor.inventory.conversionToBaseFailed'),
-            variant: 'destructive'
-          });
-          return;
-        }
-      }
+      console.log('[handleSubmitProduct] Saving product in currency:', {
+        currency: inputCurrency?.code,
+        price: normalizedPrice
+      });
 
       // A zero USD price (tiny CUP cost / big rate) must never be saved
       if (costCup !== undefined && normalizedPrice < 0.01) {
