@@ -12,6 +12,9 @@ vi.mock('@/lib/platformResetService', () => ({
 vi.mock('@/components/settings/StockPolicyCard', () => ({
   default: () => <section data-testid="stock-policy-card" />
 }));
+vi.mock('@/components/settings/MaintenanceModeCard', () => ({
+  default: () => <section data-testid="maintenance-card" />
+}));
 
 import SettingsSystemTab from '@/components/settings/SettingsSystemTab';
 
@@ -20,6 +23,15 @@ describe('SettingsSystemTab - stock policy card', () => {
     render(<SettingsSystemTab />);
 
     const card = screen.getByTestId('stock-policy-card');
+    const resetHeading = await screen.findByText(/Reset de plataforma/);
+
+    expect(card.compareDocumentPosition(resetHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders the maintenance mode card in the System tab, above the platform reset section', async () => {
+    render(<SettingsSystemTab />);
+
+    const card = screen.getByTestId('maintenance-card');
     const resetHeading = await screen.findByText(/Reset de plataforma/);
 
     expect(card.compareDocumentPosition(resetHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

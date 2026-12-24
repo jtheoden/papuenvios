@@ -23,6 +23,7 @@ import PrivacyPage from '@/components/PrivacyPage';
 import TermsPage from '@/components/TermsPage';
 import Footer from '@/components/Footer';
 import ConsentBanner from '@/components/ConsentBanner';
+import MaintenanceGate from '@/components/MaintenanceGate';
 
 // PERF-01: admin-only areas are code-split out of the main bundle — they're never
 // touched by the public/customer golden path (home, products, cart, remittances).
@@ -251,6 +252,7 @@ function App() {
                   <PageAnalyticsTracker currentPage={currentPage} />
 
                 <StartupGate>
+                  <MaintenanceGate currentPage={currentPage} onNavigate={handleNavigate}>
                     <motion.div
                       key="main"
                       initial={{ opacity: 0 }}
@@ -278,6 +280,7 @@ function App() {
                       </main>
                       {currentPage !== 'auth/callback' && <Footer onNavigate={handleNavigate} showNotice={shouldShowFooterNotice(currentPage)} />}
                     </motion.div>
+                  </MaintenanceGate>
                 </StartupGate>
 
                 <ConsentBanner suppressed={!shouldShowFooterNotice(currentPage)} onNavigate={handleNavigate} />
