@@ -3149,6 +3149,50 @@
     "liveNew": "{count} new remittance(s) to process",
     "badgeAria": "{count} items pending your attention"
   },
+  "maintenance": {
+    "page": {
+      "title": "We are under maintenance",
+      "defaultMessage": "We are making improvements. We will be back soon.",
+      "expectedReturn": "We expect to be back around",
+      "checkAgain": "Check again",
+      "checking": "Checking...",
+      "stillClosed": "We are still under maintenance. Please try again in a few minutes.",
+      "staffSignIn": "Team sign in"
+    },
+    "card": {
+      "title": "Maintenance mode",
+      "intro": "Makes the store unavailable to visitors and customers while improvements are made. Super admins keep full access.",
+      "statusOn": "The site is under maintenance right now.",
+      "statusScheduled": "The site is under maintenance. It will reopen automatically at the scheduled time.",
+      "statusExpired": "The scheduled reopening has passed: the site is open.",
+      "statusOff": "The site is open.",
+      "toggle": "Turn on maintenance mode",
+      "messageEs": "Message in Spanish",
+      "messageEn": "Message in English",
+      "messageHelp": "Visitors see the message in their language. If left empty, the default message is used.",
+      "counter": "{used} of {max} characters",
+      "endLabel": "Reopening date and time (optional)",
+      "endHelp": "Shown to visitors as the estimated time of return.",
+      "autoLabel": "Reopen the site automatically at that time",
+      "autoHelp": "If unchecked, the time is only informative and the site stays under maintenance until you turn it off.",
+      "save": "Save",
+      "saving": "Saving...",
+      "confirmTitle": "Turn on maintenance mode?",
+      "confirmMessage": "Visitors and customers will stop seeing the store and will see the maintenance message instead. You keep full access.",
+      "confirm": "Yes, turn on",
+      "savedOn": "Maintenance mode is on",
+      "savedOff": "Maintenance mode is off",
+      "savedDescription": "Visitors will see it within a minute.",
+      "forbidden": "Only a super admin can change maintenance mode.",
+      "saveError": "Could not save. Please try again.",
+      "loadError": "Could not load the current state.",
+      "errors": {
+        "tooLong": "Maximum {max} characters.",
+        "autoNeedsDate": "Set a date and time to reopen automatically.",
+        "past": "The reopening date and time must be in the future."
+      }
+    }
+  },
   "stockPolicy": {
     "title": "Stock reservation policy",
     "intro": "Sets how long an order may hold reserved stock without progressing, and how many open pending orders each customer may have. Changes apply to new reservations and to the next run of the automatic cleanup.",

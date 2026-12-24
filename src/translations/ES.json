@@ -3157,6 +3157,50 @@
     "liveNew": "{count} remesa(s) nueva(s) por procesar",
     "badgeAria": "{count} elementos pendientes de tu atención"
   },
+  "maintenance": {
+    "page": {
+      "title": "Estamos en mantenimiento",
+      "defaultMessage": "Estamos realizando mejoras. Volveremos pronto.",
+      "expectedReturn": "Volvemos aproximadamente el",
+      "checkAgain": "Comprobar de nuevo",
+      "checking": "Comprobando...",
+      "stillClosed": "Seguimos en mantenimiento. Intenta de nuevo en unos minutos.",
+      "staffSignIn": "Acceso del equipo"
+    },
+    "card": {
+      "title": "Modo mantenimiento",
+      "intro": "Deja la tienda no disponible para los visitantes y clientes mientras se hacen mejoras. Las personas con rol de super administrador siguen entrando con normalidad.",
+      "statusOn": "El sitio está en mantenimiento ahora mismo.",
+      "statusScheduled": "El sitio está en mantenimiento. Se reabrirá automáticamente a la hora indicada.",
+      "statusExpired": "La reapertura programada ya pasó: el sitio está abierto.",
+      "statusOff": "El sitio está abierto.",
+      "toggle": "Activar modo mantenimiento",
+      "messageEs": "Mensaje en español",
+      "messageEn": "Mensaje en inglés",
+      "messageHelp": "Los visitantes ven el mensaje en su idioma. Si lo dejas vacío se usa el mensaje por defecto.",
+      "counter": "{used} de {max} caracteres",
+      "endLabel": "Fecha y hora de reapertura (opcional)",
+      "endHelp": "Se muestra a los visitantes como hora estimada de regreso.",
+      "autoLabel": "Reabrir el sitio automáticamente a esa hora",
+      "autoHelp": "Si no lo marcas, la hora es solo informativa y el sitio sigue en mantenimiento hasta que lo desactives.",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "confirmTitle": "¿Activar el modo mantenimiento?",
+      "confirmMessage": "Los visitantes y clientes dejarán de ver la tienda y verán el mensaje de mantenimiento. Tú seguirás con acceso completo.",
+      "confirm": "Sí, activar",
+      "savedOn": "Modo mantenimiento activado",
+      "savedOff": "Modo mantenimiento desactivado",
+      "savedDescription": "Los visitantes lo verán en menos de un minuto.",
+      "forbidden": "Solo un super administrador puede cambiar el modo mantenimiento.",
+      "saveError": "No se pudo guardar. Inténtalo de nuevo.",
+      "loadError": "No se pudo cargar el estado actual.",
+      "errors": {
+        "tooLong": "Máximo {max} caracteres.",
+        "autoNeedsDate": "Indica una fecha y hora para reabrir automáticamente.",
+        "past": "La fecha y hora de reapertura debe ser futura."
+      }
+    }
+  },
   "stockPolicy": {
     "title": "Política de reservas de stock",
     "intro": "Define cuánto tiempo un pedido puede retener stock reservado sin avanzar y cuántos pedidos pendientes puede tener abiertos cada cliente. Los cambios aplican a las reservas nuevas y a la próxima ejecución de la limpieza automática.",

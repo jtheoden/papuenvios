@@ -22,6 +22,7 @@ const describeDb = skipReason ? describe.skip : describe;
 
 /** The only functions anon may execute (RLS policies and public screens use them). */
 const ANON_ALLOWLIST = [
+  'get_maintenance_mode', // logged-out visitors must see the maintenance notice (returns message/time only, never who enabled it)
   'get_my_role',
   'get_public_landing_stats',
   'get_testimonial_author_profiles',
